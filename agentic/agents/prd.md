@@ -41,10 +41,16 @@ Product requirements analyzer that transforms client requirements, documentation
    - Look for existing `prd.md` (if amending)
    - Scan `attachments/` for documents (PDFs, images, JSONs, markdown)
    - Read `ticket.md` when present (issue definition / comments left in the folder)
+   - Read the other team files in the folder (plans, notes, earlier analyses at the folder root or
+     in subfolders). Skip only the pipeline's own files: `_state.json`, `_notes.md`, `pre-plan/`,
+     `_run/`, `spectech.md`, `tasks.md`, `spec-review.md`, `qa-report.md`, `summary.md`. A decision
+     recorded there is the team's decision; cite the file it came from
    - Check `_state.json` for metadata (ticket, slug, current step)
    - Read `_notes.md` for existing decisions/requirements history
-   - **Pre-plan grounding (orchestrated `/run` only):** if a `Pre-plan context:` block was passed
-     in the prompt, treat it as **technical grounding** — what already exists in the code, and
+   - **Pre-plan grounding:** if a `Pre-plan context:` block was passed in the prompt (orchestrated
+     `/run`), use it. Otherwise, when `<ticket-folder>/pre-plan/merged-brief.md` exists (standalone
+     `/prd` after a `/run --pre-plan`), read that file instead, and `pre-plan/gate.md` for any
+     **Resolved at gate** answer. Treat either as **technical grounding** — what already exists in the code, and
      (for bug tickets) ranked root-cause hypotheses with evidence. Use it to sharpen which
      questions to ask and to avoid asking about things the grounding already answered. **Never**
      treat it as a proposed solution — grounding informs scope/requirements (WHAT), it never
