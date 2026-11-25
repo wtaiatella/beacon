@@ -156,27 +156,25 @@ and responsibilities below are shared.)
 | dev-reviewer | Code quality reviewer | /run (after /dev) |
 | sre-reviewer | Infra quality reviewer | /run (after /sre) |
 | data-reviewer | Data quality reviewer | /run (after /data) |
-| pre-plan-triage | Pre-plan context router (also classifies `project_maturity`: greenfield/brownfield) | /run (before the PRD/Spectech/Tasks segment) |
-| pre-plan-reviewer | Pre-plan grounding critic (gaps/inconsistency/ambiguity, before `/prd` ever runs) | /run (after the pre-plan merge, before `Task(prd)`) |
+| pre-plan-reviewer | Pre-plan gate: scores the merged brief (eight questions answered, cited files spot-checked) and decides PROCEED / REWORK / ASK_USER before `/prd` ever runs | /run (after the pre-plan merge, before `Task(prd)`) |
 
-**Pre-plan domain specialists (read-only; the default, always-available pre-plan grounding — no MCP/config required):**
+**Pre-plan grounding (read-only; always available — no MCP/config required):**
 
 | Name | Role | Used By |
 |------|------|---------|
-| system-design-specialist | Architecture grounding (modules/boundaries touched; root-cause for bugs) | /run pre-plan wave |
-| database-specialist | Persistence grounding (tables/migrations/constraints) | /run pre-plan wave, when ticket touches data |
-| frontend-specialist | UI grounding (framework/state/components) | /run pre-plan wave, when ticket touches UI |
-| security-specialist | Threat-surface grounding (auth/input/sensitive data) | /run pre-plan wave, when ticket crosses a security boundary |
-| testing-observability-specialist | Test/log/metric **gap** finding for planning (distinct from QA's verification role) | /run pre-plan wave |
-| repro-specialist | Empirical reproduction (always for bug tickets; agent's own judgment otherwise); shares its procedure with `/fix` via the `repro` skill. A project skill or agent registered by `/setup-workspace` may replace it for a ticket when triage says so | /run pre-plan wave |
+| flow-discovery | One end-to-end investigation of the code the ticket touches: where it lives, how the flow works today (happy and error path), what is coupled, parallel equivalent flows (twins that must change together, analogs to pattern after), the area's convention, risks and side effects, which documents describe the flow and whether they need an update, and at most 3 questions only a human can answer. One instance per child repo in scope | /run pre-plan stage |
+| repro-specialist | Empirical reproduction (always for bug tickets; agent's own judgment otherwise); shares its procedure with `/fix` via the `repro` skill. A project skill or agent registered by `/setup-workspace` may replace it for a ticket when routing says so | /run pre-plan stage |
 
-**Project maturity (`greenfield` vs. `brownfield`):** `pre-plan-triage` also classifies
-`project_maturity` per ticket area — `brownfield` (default) when this area has existing
-code/conventions to ground in, `greenfield` when it genuinely has none. This is a **second,
-orthogonal axis** to which specialists are routed: it does not add agents, it switches each
-routed specialist's **mode** between "ground in what exists" (brownfield) and "propose the
-baseline convention for this area" (greenfield, a one-time bootstrap, not the ticket's full
-solution). Keeps the specialist catalog small instead of multiplying agents per project phase.
+**Pre-plan routing** is done by the main loop itself (no subagent), following
+`run-pipeline/references/pre-plan-routing.md`: ticket type, `project_maturity`, which child repos
+are in scope, whether to reproduce, which project skills/agents replace or complement a built-in,
+and which registered docs/issues sources apply.
+
+**Project maturity (`greenfield` vs. `brownfield`):** routing classifies `project_maturity` per
+ticket area — `brownfield` (default) when this area has existing code/conventions to ground in,
+`greenfield` when it genuinely has none. It switches `flow-discovery`'s **mode** between "ground in
+what exists" and "propose the baseline convention for this area" (a one-time bootstrap, not the
+ticket's full solution).
 
 **Front-end personas (write-capable):**
 
@@ -186,11 +184,12 @@ solution). Keeps the specialist catalog small instead of multiplying agents per 
 | spectech | Technical specification designer | /spectech command |
 | tasks | Task breakdown specialist | /tasks command |
 
-**Enterprise MCP specialists (read-only, optional/opt-in — not default pre-plan sources):**
-`mcp-confluence`, `mcp-jira`, `mcp-glean` are only scheduled by `pre-plan-triage` when **both**
-registered with `Access: yes` in `docs/workspace-tools.md` (via `/setup-workspace`) **and**
-signaled by the ticket text — a fresh workspace schedules none of them by default, which is
-correct, not degraded. `mcp-gitlab` is not a pre-plan source at all; it's invoked mid-run for
+**Registry-driven MCP specialists (read-only, optional — not default pre-plan sources):**
+`mcp-docs` and `mcp-issues` work with **any** MCP server that `/setup-workspace` registered in
+`docs/workspace-tools.md` with `Access: yes` and `Capability: docs` (search and read documents) or
+`Capability: issues` (fetch and search issues) — no vendor-specific agent. They run only when the
+ticket references an issue or document, or when `flow-discovery` requests one; a fresh workspace
+schedules none of them, which is correct, not degraded. `mcp-gitlab` is not a pre-plan source at all; it's invoked mid-run for
 branch/MR metadata. Persona subagents must **not** call enterprise MCP tools directly; they emit
 a `REQUEST_MAIN:` escalation with a specialist label and query, and the main loop runs the
 matching `mcp-*` subagent and feeds the bounded result back.
@@ -310,12 +309,11 @@ schema.
 
 ## Knowledge Base
 
-**Per-ticket grounding comes from the pre-plan domain specialists** (`system-design-specialist`,
-`database-specialist`, `frontend-specialist`, `security-specialist`,
-`testing-observability-specialist`) — always available, no MCP, no setup, read the current code
+**Per-ticket grounding comes from the pre-plan `flow-discovery` agent** — always available, no
+MCP, no setup, reads the current code
 on demand for every ticket. The local `/kb` knowledge base below is a **separate, optional**
 mechanism for **persistent, cross-ticket** context (architecture overview, conventions) that
-doesn't change per ticket — it complements, not replaces, the domain specialists.
+doesn't change per ticket — it complements, not replaces, `flow-discovery`.
 
 Structured project context at `knowledge/{project-name}/` (tracked in git, shared across the team).
 - Folder per project: `_index.md` (always loaded, ~50 lines) + section files loaded on demand (architecture, api, data-models, dependencies, infrastructure, conventions)
@@ -336,12 +334,12 @@ not copy or link them.
 - **generate-prd** / **generate-spectech** / **generate-tasks** — the `/prd`/`/spectech`/`/tasks` personas' normative document templates, adapted to read/write `_state.json`+`_notes.md`
 - **prd-validator** / **prd-discovery** — supporting skills for `/prd` (implicit-requirements/scope validation; brainstorm phase), adapted to the same control-file contract
 - **generate-spec** — retained only as a reference for `plan-reviewer.md`'s single-file-mode completeness check (unchanged persona, FR-7); nothing in this repo produces single-file specs anymore
-- **spectech-analyzer** — /spectech (reuses pre-plan domain specialist briefs before re-scanning the codebase; combines test-harness-analyzer + architecture-detailer)
+- **spectech-analyzer** — /spectech (reuses the pre-plan flow-discovery brief before re-scanning the codebase; combines test-harness-analyzer + architecture-detailer)
 - **repro** — shared reproduce-the-symptom procedure, used by both `/fix` and the pre-plan `repro-specialist` so there is one implementation, not two
 - **review-report** — /qa (structured QA + security narrative)
 - **deploy-checklist** — /sre (CI/CD coverage checklist, 5-tier: dev/qa/int/sbx/prd)
 - **confidence-scoring** — reviewers + /scrum (per-domain weights, sub-scores, trend analysis, calibration)
-- **knowledge-base** — /kb (output structure; optional and infrequent — the per-ticket pre-plan domain specialists cover most day-to-day grounding needs without it)
+- **knowledge-base** — /kb (output structure; optional and infrequent — the per-ticket pre-plan `flow-discovery` covers most day-to-day grounding needs without it)
 - **kb-refresh** / **kb-concentrator** — standalone, incremental multi-repo KB tooling (see Knowledge Base above); thin utility commands, same shape as `/clone`
 - **clone** / **rebase** / **setup-workspace** — workspace utilities (child-repo clone; multi-repo git-sync; MCP tool registry)
 
@@ -382,7 +380,7 @@ Aggregates data from `docs/audit.log` and optional `docs/usage-events.tsv`. Noth
 
 Servers are configured per-IDE (see your adapter file); teams add or remove them as needed. All personas work without MCP — it is never required for the core flow.
 
-Enterprise MCP access is **mediated through the read-only `mcp-*` specialist subagents** (`mcp-confluence`, `mcp-gitlab`, `mcp-jira`, `mcp-glean`), scheduled only by the main loop. Persona subagents never call enterprise MCP tools directly; they escalate with `REQUEST_MAIN: <specialist> <query>` and the main loop runs the matching specialist. `mcp-confluence`/`mcp-jira`/`mcp-glean` are **optional, opt-in** pre-plan sources (registered via `/setup-workspace`, gated by `pre-plan-triage` — see **Pipeline**); `mcp-gitlab` is used mid-run for branch/MR metadata, not as a pre-plan source.
+Enterprise MCP access is **mediated through the read-only `mcp-*` specialist subagents** (`mcp-docs`, `mcp-issues`, `mcp-gitlab`), scheduled only by the main loop. Persona subagents never call enterprise MCP tools directly; they escalate with `REQUEST_MAIN: <Docs|Issues|GitLab> <query>` and the main loop runs the matching specialist with the registered server's entry. `mcp-docs` / `mcp-issues` are vendor-neutral: they use whichever server `/setup-workspace` classified as `docs` / `issues` (see **Pipeline**); `mcp-gitlab` is used mid-run for branch/MR metadata, not as a pre-plan source.
 
 ## Error Protocol
 

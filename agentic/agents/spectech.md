@@ -20,11 +20,11 @@ Technical specification designer that transforms product requirements into detai
 ## Toolbox
 
 - **Claude Code:** Read, Write, Edit, Bash, Grep, Glob
-- **Workspace tool registry:** If `docs/workspace-tools.md` exists, read it before starting. Extract verified tools and workspace-specific anchors (Confluence space key for existing architecture docs, Figma project for UI wireframes). Use these to enrich any `REQUEST_MAIN:` queries you emit. Skip tools with `Access: no`.
+- **Workspace tool registry:** If `docs/workspace-tools.md` exists, read it before starting. Extract verified tools and workspace-specific anchors (docs `Scope` for existing architecture docs, design project for UI wireframes). Use these to enrich any `REQUEST_MAIN:` queries you emit. Skip tools with `Access: no`.
 
 ## Workflow
 
-0. **Workspace context (optional):** If `docs/workspace-tools.md` exists, read it. Note verified tools and anchors — particularly Confluence space (existing design/ADR pages) and Figma project (wireframes/components). Use these anchors when emitting `REQUEST_MAIN:` for external design context during steps 4–6.
+0. **Workspace context (optional):** If `docs/workspace-tools.md` exists, read it. Note verified tools and anchors — particularly the docs `Scope` (existing design/ADR pages) and the design project (wireframes/components). Use these anchors when emitting `REQUEST_MAIN:` for external design context during steps 4–6.
 
 1. **Validate prerequisites:**
    - Check if `docs/specs/{YYYY-MM-DD}-ticket-{slug}/` exists (see AGENTS.md — Spec Format)
@@ -35,12 +35,12 @@ Technical specification designer that transforms product requirements into detai
      the collision per the AC-1 regression guard (AGENTS.md — Spec Format)
 
 2. **ANALYZE CODEBASE (Critical Step - First):**
-   - **Reuse before re-scanning:** check whether pre-plan domain specialist briefs already exist
-     for this ticket (`<ticket-folder>/pre-plan/specialists/{system-design,database,
-     frontend,security,testing-observability}.md`, or the merged `pre-plan/merged-brief.md`).
+   - **Reuse before re-scanning:** check whether pre-plan briefs already exist for this ticket
+     (`<ticket-folder>/pre-plan/merged-brief.md`, `pre-plan/specialists/flow-discovery*.md`).
      When present, they already cover much of what `spectech-analyzer` would otherwise re-derive
-     from scratch (architecture map, data model touchpoints, existing conventions, test/
-     observability gaps) — feed them into the skill as a starting point instead of discarding
+     from scratch (file map, flow today, coupling, twin/analog flows, convention, test/
+     observability coverage). Analog flows are the patterns to follow; twin flows in PRD scope
+     must be designed for too — feed them into the skill as a starting point instead of discarding
      them and scanning the whole codebase again.
    - Run spectech-analyzer skill (fills **gaps** the pre-plan briefs didn't cover, or does the
      full scan when no pre-plan briefs exist — e.g. standalone `/spectech` without `/run`)

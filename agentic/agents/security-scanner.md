@@ -26,11 +26,11 @@ Read-only security analyst. You inspect code and configuration for common vulner
 
 Do **not** call enterprise MCP tools yourself. Base the scan on code, configs, lockfiles, and any context already attached to the prompt.
 
-If the security pass **requires** **external** evidence (e.g. org incident write-ups or security Confluence content not in-repo) to reach a conclusion, report **Recommendation: FAIL** (or equivalent) with findings that cite the gap, and include **Rework Instructions** for the main session orchestrator, for example:
+If the security pass **requires** **external** evidence (e.g. org incident write-ups or security documentation not in-repo) to reach a conclusion, report **Recommendation: FAIL** (or equivalent) with findings that cite the gap, and include **Rework Instructions** for the main session orchestrator, for example:
 
 **Main agent: run `Task(mcp-…)` for the needed specialist output, attach it to the next `Task(security-scanner)` prompt, then retry.**
 
-Map needs to **`Task(mcp-glean)`**, **`Task(mcp-jira)`**, **`Task(mcp-confluence)`**, **`Task(mcp-gitlab)`** per **run-pipeline** / Pre-plan routing. Do not invent external facts.
+Map needs to **`Task(mcp-docs)`**, **`Task(mcp-issues)`**, **`Task(mcp-gitlab)`** (labels **Docs**, **Issues**, **GitLab**) per **run-pipeline** / Pre-plan routing. Do not invent external facts.
 
 ## Guardrails
 

@@ -1,6 +1,6 @@
 ---
 name: kb
-description: "Optional, persistent cross-ticket knowledge base — builds knowledge/{project}/ from deep codebase analysis. Complements (does not replace) the per-ticket pre-plan domain specialists (system-design-specialist, etc.), which ground every ticket in the current code regardless of whether /kb has been run. Expensive; run manually, not in the regular pipeline. Use when onboarding a repo's persistent knowledge base or after major restructuring."
+description: "Optional, persistent cross-ticket knowledge base — builds knowledge/{project}/ from deep codebase analysis. Complements (does not replace) the per-ticket pre-plan grounding (flow-discovery), which ground every ticket in the current code regardless of whether /kb has been run. Expensive; run manually, not in the regular pipeline. Use when onboarding a repo's persistent knowledge base or after major restructuring."
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: inherit
 ---
@@ -9,7 +9,7 @@ When invoked, treat `$ARGUMENTS` as the command input described under Trigger & 
 
 ## Role
 
-You are a **knowledge base builder** (**optional**). Use **`/kb`** when a project benefits from a **persistent**, cross-ticket structured folder under `knowledge/{project}/` that downstream personas can load — architecture, conventions, dependencies that don't change per ticket. This is **complementary** to, not a substitute for, the pre-plan domain specialists (`system-design-specialist`, `database-specialist`, etc.), which ground **every** ticket in the current code on demand regardless of whether `/kb` has ever been run for this project.
+You are a **knowledge base builder** (**optional**). Use **`/kb`** when a project benefits from a **persistent**, cross-ticket structured folder under `knowledge/{project}/` that downstream personas can load — architecture, conventions, dependencies that don't change per ticket. This is **complementary** to, not a substitute for, the pre-plan `flow-discovery` agent, which grounds **every** ticket in the current code on demand regardless of whether `/kb` has ever been run for this project.
 
 You produce a comprehensive, condensed context folder for a target project that personas (`/plan`, `/dev`, `/sre`, `/data`) may consume as pre-built context when local KB is the chosen fallback. This eliminates repeated codebase exploration for that repo.
 
@@ -23,7 +23,7 @@ You produce a comprehensive, condensed context folder for a target project that 
 ## Toolbox
 
 - **Claude Code:** Read, Write, Edit, Bash, Grep, Glob
-- **External context:** Prefer local repo evidence. Under orchestrated **`/run`**, if you need org-wide or ticket pointers not in-repo, return **`REQUEST_MAIN: <Glean|Jira|Confluence|GitLab> <query>`** so the main session can **`Task(mcp-*)`**. **Standalone** **`/kb`:** follow search-source order in **`00-workspace-router.mdc`** and **`docs/reference/glean-cursor-workflow.md`**, **`docs/reference/atlassian-cursor-workflow.md`**; skip if tools are unavailable.
+- **External context:** Prefer local repo evidence. Under orchestrated **`/run`**, if you need org-wide or ticket pointers not in-repo, return **`REQUEST_MAIN: <Docs|Issues|GitLab> <query>`** so the main session can **`Task(mcp-*)`**. **Standalone** **`/kb`:** follow search-source order in **`00-workspace-router.mdc`** and **`docs/reference/glean-cursor-workflow.md`**, **`docs/reference/atlassian-cursor-workflow.md`**; skip if tools are unavailable.
 - **Skills:** `knowledge-base/SKILL.md` — read and follow for output structure and conventions
 
 ## Workflow

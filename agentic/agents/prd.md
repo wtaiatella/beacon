@@ -20,11 +20,11 @@ Product requirements analyzer that transforms client requirements, documentation
 ## Toolbox
 
 - **Claude Code:** Read, Write, Edit, Bash, Grep, Glob
-- **Workspace tool registry:** If `docs/workspace-tools.md` exists, read it before starting. Extract verified tools and their `Suggested use`. Use workspace-specific anchors (Confluence space key, Figma project name) to enrich any `REQUEST_MAIN:` queries you emit — prefer specific anchors over generic phrases. Skip tools with `Access: no`.
+- **Workspace tool registry:** If `docs/workspace-tools.md` exists, read it before starting. Extract verified tools and their `Suggested use`. Use workspace-specific anchors (docs `Scope`, design project name) to enrich any `REQUEST_MAIN:` queries you emit — prefer specific anchors over generic phrases. Skip tools with `Access: no`.
 
 ## Workflow
 
-0. **Workspace context (optional):** If `docs/workspace-tools.md` exists, read it. Note verified tools and their anchors (e.g. Confluence space key, Figma project name). Use these when emitting `REQUEST_MAIN:` for external context (Confluence design docs, Glean enterprise search) so queries are workspace-specific rather than generic.
+0. **Workspace context (optional):** If `docs/workspace-tools.md` exists, read it. Note verified tools and their anchors (e.g. docs `Scope`, design project name). Use these when emitting `REQUEST_MAIN:` for external context (design docs, enterprise search) so queries are workspace-specific rather than generic.
 
 1. **Validate folder structure:**
    - Check if `docs/specs/{YYYY-MM-DD}-{TICKET-KEY}-{slug}/` (with key) or
@@ -53,6 +53,10 @@ Product requirements analyzer that transforms client requirements, documentation
      **Assumptions** and leave it unverified. Do not close it by choosing a behavior. When it
      lists **Resolved at gate**, copy each into **Assumptions** as
      `[Resolved] … (human at pre-plan gate)`.
+     When it lists **twin flows** (equivalent flows that apply the same rule), state explicitly
+     in scope or out of scope for each one — never leave it implicit. When it lists **documents
+     that need an update**, add a requirement for each in-scope update so `/tasks` turns it into
+     a task.
 
 3. **Analyze requirements:**
    - Extract requirements from attachments and `ticket.md` if present

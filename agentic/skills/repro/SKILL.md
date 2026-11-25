@@ -9,8 +9,8 @@ description: "Shared reproduce-the-symptom procedure for bug/issue work. Used by
 
 - `/fix`, step **2. Reproduce** of its reproduce → isolate → fix → verify workflow.
 - `repro-specialist` (pre-plan wave, bug/issue tickets) — same procedure, earlier in the pipeline,
-  feeding `/prd` with empirical evidence instead of (or alongside) the domain specialists'
-  reasoning-only hypotheses.
+  feeding `/prd` with empirical evidence alongside `flow-discovery`'s
+  code-reading hypotheses.
 
 Both callers follow the **same** steps below so there is one implementation of "how do we safely
 try to reproduce this," not two.

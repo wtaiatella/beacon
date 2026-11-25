@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Blocking doc checks for /run pre-plan: flat orchestration, the enterprise
-# wave's empty-by-default skip, merge+gate before Task(prd), merged brief
-# handoff. Terminology matches the current generic domain-specialist +
-# gated-enterprise-wave design (no more Task(plan) or a separate "Wave 1"
-# enterprise breadth pass — see agentic/agents/pre-plan-triage.md).
+# Blocking doc checks for /run pre-plan: flat orchestration, main-session
+# routing, flow-discovery grounding, registry-driven docs/issues sources
+# (empty by default), merge + review gate before Task(prd), merged brief
+# handoff. See agentic/agents/flow-discovery.md and
+# agentic/skills/run-pipeline/references/pre-plan-routing.md.
 # Run from repo root: ./scripts/tools/verify-preplan-orchestration-docs.sh
 set -euo pipefail
 
@@ -34,13 +34,22 @@ grep -qE '`Task\(mcp-\*\)`|Task\(mcp-' "$SKILL" || fail "SKILL must mention Task
 grep -qE 'not nested inside|must not.*nest|/prd` must not' "$SKILL" \
   || fail "SKILL must forbid nesting Task(mcp-*) inside Task(prd) for /run pre-plan"
 
-# --- Enterprise wave omitted when triage lists none of jira/confluence/glean ---
-grep -qE 'empty is the common case|wave2_sources.*empty' "$SKILL" \
-  || fail "SKILL must document that the enterprise wave is skipped when wave2_sources is empty"
-grep -qE 'jira|confluence|glean' "$SKILL" || fail "SKILL must name jira/confluence/glean for the enterprise wave"
+# --- Routing and grounding ---
+ROUTING="agentic/skills/run-pipeline/references/pre-plan-routing.md"
+test -f "$ROUTING" || fail "missing $ROUTING"
+test -f agentic/agents/flow-discovery.md || fail "missing agentic/agents/flow-discovery.md"
+grep -q 'references/pre-plan-routing.md' "$SKILL" || fail "SKILL must route pre-plan via references/pre-plan-routing.md"
+grep -q 'Task(flow-discovery)' "$SKILL" || fail "SKILL must delegate Task(flow-discovery) in pre-plan"
 
-# --- merge + gate before Task(prd) ---
-grep -qE 'merge\s*\+\s*gate' "$SKILL" || fail "SKILL must document merge + gate before Task(prd)"
+# --- Optional sources are registry-driven and absent by default ---
+grep -qE 'Capability' "$SKILL" || fail "SKILL must gate docs/issues sources on the registry Capability"
+grep -q 'Task(mcp-docs)' "$SKILL" || fail "SKILL must name Task(mcp-docs) for documentation sources"
+grep -q 'Task(mcp-issues)' "$SKILL" || fail "SKILL must name Task(mcp-issues) for issue sources"
+grep -qE 'zero\*\* optional sources|registry is the common case' "$SKILL" \
+  || fail "SKILL must document that no optional source runs without a registry"
+
+# --- merge + review gate before Task(prd) ---
+grep -q 'Task(pre-plan-reviewer)' "$SKILL" || fail "SKILL must run Task(pre-plan-reviewer) before Task(prd)"
 
 # --- merged-brief.md and summarized Pre-plan context for Task(prd) ---
 grep -q 'merged-brief.md' "$SKILL" || fail "SKILL must reference pre-plan/merged-brief.md"
@@ -56,8 +65,8 @@ fi
 
 # --- workspace router: flat orchestration lives here; pre-plan MCP detail lives in AGENTS.md (not duplicated) ---
 grep -q 'Flat orchestration' "$ROUTER" || fail "router must document Flat orchestration"
-grep -qE 'Pre-plan domain specialists|mcp-confluence.*mcp-gitlab.*mcp-jira|REQUEST_MAIN' "$AGENTS_MD" \
-  || fail "AGENTS.md must document the pre-plan wave / enterprise MCP specialists (router defers here by design)"
+grep -qE 'Pre-plan grounding|mcp-docs.*mcp-issues|REQUEST_MAIN' "$AGENTS_MD" \
+  || fail "AGENTS.md must document pre-plan grounding / MCP specialists (router defers here by design)"
 
 # --- run-pipeline-reference: nested vs flat section ---
 grep -q 'Nested vs flat' "$REF" || fail "docs/run-pipeline-reference.md must contain Nested vs flat"

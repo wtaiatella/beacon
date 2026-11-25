@@ -36,8 +36,6 @@
 # dev-reviewer: haiku
 # sre-reviewer: haiku
 # data-reviewer: haiku
-# pre-plan-triage: haiku
-# mcp-confluence: haiku
+# mcp-docs: haiku
+# mcp-issues: haiku
 # mcp-gitlab: haiku
-# mcp-jira: haiku
-# mcp-glean: haiku

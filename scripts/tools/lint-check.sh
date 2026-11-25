@@ -17,7 +17,7 @@
 # MCP guard (check_no_mcp_in_non_specialists):
 # Only these agent files may mention the patterns below (implementation-tier and most personas must
 # route enterprise context via REQUEST_MAIN / orchestrator Task(mcp-*), not direct tool marketing):
-#   - mcp-*.md, plan.md, pre-plan-triage.md
+#   - mcp-*.md, plan.md
 # Forbidden in all other agentic/agents/*.md (case-insensitive where noted):
 #   - "Optional MCP" — optional-toolbox bullets that invite direct MCP use from non-specialists.
 #   - "call_mcp_tool" — Cursor MCP tool invocation hook name.
@@ -100,7 +100,7 @@ check_no_mcp_in_non_specialists() {
   shopt -s nullglob
   for f in "$agents_dir"/*.md; do
     base=$(basename "$f")
-    if [[ "$base" == plan.md || "$base" == pre-plan-triage.md || "$base" =~ ^mcp- ]]; then
+    if [[ "$base" == plan.md || "$base" =~ ^mcp- ]]; then
       continue
     fi
     set +e
@@ -118,7 +118,7 @@ check_no_mcp_in_non_specialists() {
   done
   shopt -u nullglob
   if [[ $found -ne 0 ]]; then
-    echo "Error: Disallowed MCP toolbox patterns in agentic/agents/*.md (only mcp-*.md, plan.md, pre-plan-triage.md may contain them). See script header in scripts/tools/lint-check.sh and CONTRIBUTING.md." >&2
+    echo "Error: Disallowed MCP toolbox patterns in agentic/agents/*.md (only mcp-*.md and plan.md may contain them). See script header in scripts/tools/lint-check.sh and CONTRIBUTING.md." >&2
     return 1
   fi
   return 0

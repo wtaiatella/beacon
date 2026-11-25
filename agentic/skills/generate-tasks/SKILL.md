@@ -58,7 +58,7 @@ PRD's prioritized P1/P2/P3 stories and GSD thin slices):
    (schema/migrations, shared modules). (no `[US]` tag)
 3. **Phase 3…N — one phase per user story, in priority order (P1 first):** each phase delivers a
    working, testable slice of that story. Tasks tagged `[USk]`.
-4. **Final Phase — Polish / cross-cutting:** rate limiting, docs, hardening. (no `[US]` tag)
+4. **Final Phase — Polish / cross-cutting:** rate limiting, docs (one task per document the PRD requires updating — in-repo or external), hardening. (no `[US]` tag)
 
 **Adaptive fallback:** when the PRD has no meaningful user stories (e.g., a pure `[sre]`/infra or
 `[data]` spec), fall back to **dependency/deployment phases** (Phase 1, 2, 3 by ordering) and omit

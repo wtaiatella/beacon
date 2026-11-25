@@ -1,14 +1,13 @@
 ---
 name: knowledge-base
-description: "Optional, persistent cross-ticket knowledge base. Defines knowledge/{project}/ layout and conventions. Complements (does not replace) the per-ticket pre-plan domain specialists, which ground every ticket in the current code regardless of whether this has been built."
+description: "Optional, persistent cross-ticket knowledge base. Defines knowledge/{project}/ layout and conventions. Complements (does not replace) the per-ticket pre-plan grounding (flow-discovery), which grounds every ticket in the current code regardless of whether this has been built."
 ---
 
 # Knowledge Base
 
 **Status:** Optional. Build this when a project benefits from a **persistent**, cross-ticket
 structured tree (architecture, conventions, dependencies) — not required for day-to-day ticket
-work, since the pre-plan **domain specialists** (`system-design-specialist`, `database-specialist`,
-etc.) already ground every ticket in the current code on demand, with or without this tree.
+work, since the pre-plan **`flow-discovery`** agent already grounds every ticket in the current code on demand, with or without this tree.
 
 ## When to Use
 
@@ -86,7 +85,7 @@ Each section follows the structure described below. Keep them focused:
 
 **Full local build (`/kb`):** Optional, somewhat expensive. Run manually on first onboarding or
 after major restructuring. Not part of the regular pipeline — per-ticket grounding comes from the
-pre-plan domain specialists regardless of whether this tree exists.
+pre-plan `flow-discovery` agent regardless of whether this tree exists.
 3. **Incremental local patch (`/summary`, legacy):** Only when **`KNOWLEDGE_LOCAL_PATCH=1`** or the user explicitly asks; otherwise **`/summary`** does **not** patch local KB by default.
 
 ## Quality guidelines
