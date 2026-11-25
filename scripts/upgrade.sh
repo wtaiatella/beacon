@@ -2,21 +2,27 @@
 # Upgrade the framework source from the upstream remote, then reinstall IDE copies.
 # Requires a git remote named "upstream" (a consumer workspace).
 #
-# This does not merge upstream/main and does not stash the worktree. Install
+# This does not merge the upstream branch and does not stash the worktree. Install
 # trees (.cursor, .claude, .agents, plugins) and project skills outside beacon/
 # are left to the installer. Only the framework source paths below are updated.
 # A local backup/pre-upgrade-* branch guards a failed reinstall. A successful
 # --apply deletes those branches.
 #
 # "Up to date" is the commit hash recorded in agentic/.upgrade-state after the
-# last successful --apply, compared with upstream/main. It is not a count of
-# commits missing from this branch's history.
+# last successful --apply, compared with upstream/<branch> (main by default).
+# It is not a count of commits missing from this branch's history.
+#
+# An optional branch name applies an upstream branch other than main, for
+# trying framework changes before they merge. Run --apply without a branch to
+# go back to main.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 MODE="default"
+BRANCH="main"
+BRANCH_SET=0
 STATE_FILE="$ROOT/agentic/.upgrade-state"
 
 # Source that setup copies into IDE runtimes. scripts/ is included because the
@@ -33,22 +39,30 @@ FRAMEWORK_PATHS=(
 
 usage() {
   cat <<'EOF'
-Usage: upgrade.sh [option]
+Usage: upgrade.sh [option] [branch]
 
   Update framework source from the upstream remote, then reinstall IDE copies.
-  Does not merge upstream/main and does not stash or commit the worktree.
+  [branch] is an upstream branch name (default: main). Use it to try a framework
+  branch before it merges; run --apply without it to return to main.
+  Does not merge the upstream branch and does not stash or commit the worktree.
   Project files, including .cursor paths outside beacon/, are not touched.
   On success, local backup/pre-upgrade-* branches are removed. A failed
   reinstall keeps the backup created for that run.
 
-  The applied version is the upstream/main hash stored in agentic/.upgrade-state
-  (gitignored, with the UTC time of the last successful --apply).
+  The applied version is the upstream/<branch> hash stored in
+  agentic/.upgrade-state (gitignored, with the branch and the UTC time of the
+  last successful --apply).
 
 Options:
-  (none)     Compare the stored hash with upstream/main and list file changes
-  --check    Exit 0 when the stored hash is upstream/main, 1 otherwise
+  (none)     Compare the stored hash with upstream/<branch> and list file changes
+  --check    Exit 0 when the stored hash is upstream/<branch>, 1 otherwise
   --apply    Fetch, checkout framework paths when the hash differs, reinstall
   -h, --help Show this help
+
+Examples:
+  upgrade.sh --apply                          # upstream/main
+  upgrade.sh --apply feat/pre-plan-flow-discovery
+  upgrade.sh feat/pre-plan-flow-discovery     # preview the file changes only
 
 Requires a git remote named "upstream" pointing at the Beacon repository.
 EOF
@@ -59,13 +73,28 @@ while [[ $# -gt 0 ]]; do
     --check) MODE="check"; shift ;;
     --apply) MODE="apply"; shift ;;
     -h|--help) usage; exit 0 ;;
-    *)
+    -*)
       echo "error: unknown option: $1" >&2
       usage >&2
       exit 1
       ;;
+    *)
+      if [[ "$BRANCH_SET" -eq 1 ]]; then
+        echo "error: only one branch name is accepted (got '$BRANCH' and '$1')" >&2
+        exit 1
+      fi
+      BRANCH="${1#upstream/}"
+      BRANCH_SET=1
+      shift
+      ;;
   esac
 done
+
+if ! git check-ref-format --branch "$BRANCH" >/dev/null 2>&1; then
+  echo "error: invalid branch name: $BRANCH" >&2
+  exit 1
+fi
+UPSTREAM_REF="upstream/${BRANCH}"
 
 require_upstream_remote() {
   if ! git rev-parse --git-dir >/dev/null 2>&1; then
@@ -83,12 +112,12 @@ EOF
 }
 
 fetch_upstream() {
-  if ! git fetch upstream main; then
-    echo "error: failed to fetch upstream main (network or remote configuration)." >&2
+  if ! git fetch upstream "+refs/heads/${BRANCH}:refs/remotes/${UPSTREAM_REF}"; then
+    echo "error: failed to fetch ${UPSTREAM_REF} (branch missing on upstream, network, or remote configuration)." >&2
     exit 1
   fi
-  if ! git rev-parse --verify upstream/main >/dev/null 2>&1; then
-    echo "error: upstream/main not found after fetch." >&2
+  if ! git rev-parse --verify "${UPSTREAM_REF}^{commit}" >/dev/null 2>&1; then
+    echo "error: ${UPSTREAM_REF} not found after fetch." >&2
     exit 1
   fi
 }
@@ -101,16 +130,21 @@ ensure_state_ignored() {
   if [[ -f .gitignore && -s .gitignore && -n "$(tail -c 1 .gitignore)" ]]; then
     printf '\n' >> .gitignore
   fi
-  printf '# Last upstream/main hash applied by scripts/upgrade.sh. Local to this checkout.\n%s\n' "$line" >> .gitignore
+  printf '# Last upstream hash applied by scripts/upgrade.sh. Local to this checkout.\n%s\n' "$line" >> .gitignore
   echo "Added ${line} to .gitignore"
 }
 
 read_upgrade_state() {
   APPLIED_COMMIT=""
   APPLIED_DATE=""
+  APPLIED_BRANCH=""
   [[ -f "$STATE_FILE" ]] || return 0
   APPLIED_COMMIT="$(sed -n 's/^commit=//p' "$STATE_FILE" | head -1)"
   APPLIED_DATE="$(sed -n 's/^date=//p' "$STATE_FILE" | head -1)"
+  APPLIED_BRANCH="$(sed -n 's/^branch=//p' "$STATE_FILE" | head -1)"
+  # State written before branch support always came from main.
+  [[ -n "$APPLIED_COMMIT" && -z "$APPLIED_BRANCH" ]] && APPLIED_BRANCH="main"
+  return 0
 }
 
 write_upgrade_state() {
@@ -118,11 +152,11 @@ write_upgrade_state() {
   local now
   now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   mkdir -p "$(dirname "$STATE_FILE")"
-  printf 'commit=%s\ndate=%s\n' "$sha" "$now" > "$STATE_FILE"
+  printf 'commit=%s\nbranch=%s\ndate=%s\n' "$sha" "$BRANCH" "$now" > "$STATE_FILE"
 }
 
 upstream_has_path() {
-  git cat-file -e "upstream/main:$1" 2>/dev/null
+  git cat-file -e "${UPSTREAM_REF}:$1" 2>/dev/null
 }
 
 # Content diff of framework paths between two commits. Not a history walk.
@@ -132,7 +166,7 @@ framework_content_diff() {
   for p in "${FRAMEWORK_PATHS[@]}"; do
     git cat-file -e "${from}:${p}" 2>/dev/null || continue
     upstream_has_path "$p" || continue
-    diff_out="$(git diff --name-status "$from" upstream/main -- "$p" 2>/dev/null || true)"
+    diff_out="$(git diff --name-status "$from" "$UPSTREAM_REF" -- "$p" 2>/dev/null || true)"
     if [[ -n "$diff_out" ]]; then
       printf '%s\n' "$diff_out"
       listed=1
@@ -143,13 +177,13 @@ framework_content_diff() {
 
 print_version_status() {
   local upstream_sha="$1"
-  echo "Applied:  ${APPLIED_COMMIT:-none}  ${APPLIED_DATE:-}"
-  echo "Upstream: ${upstream_sha}"
+  echo "Applied:  ${APPLIED_COMMIT:-none}  ${APPLIED_BRANCH:+(${APPLIED_BRANCH})}  ${APPLIED_DATE:-}"
+  echo "Upstream: ${upstream_sha}  (${BRANCH})"
   if [[ -n "$APPLIED_COMMIT" && "$APPLIED_COMMIT" == "$upstream_sha" ]]; then
     echo "Up to date"
     return 0
   fi
-  echo "Framework source differs from upstream/main."
+  echo "Framework source differs from ${UPSTREAM_REF}."
   echo ""
   echo "File content that checkout would update:"
   local from=""
@@ -165,23 +199,23 @@ print_version_status() {
   return 1
 }
 
-# Copy one framework path from upstream/main into the worktree and the index,
+# Copy one framework path from upstream/<branch> into the worktree and the index,
 # including deletions. Does not commit.
 sync_framework_path() {
   local p="$1"
   if ! upstream_has_path "$p"; then
-    echo "    skip $p (not on upstream/main)"
+    echo "    skip $p (not on ${UPSTREAM_REF})"
     return 0
   fi
   local removed
-  removed="$(git diff --name-only --diff-filter=D HEAD upstream/main -- "$p" 2>/dev/null || true)"
+  removed="$(git diff --name-only --diff-filter=D HEAD "$UPSTREAM_REF" -- "$p" 2>/dev/null || true)"
   if [[ -n "$removed" ]]; then
     while IFS= read -r f; do
       [[ -z "$f" ]] && continue
       git rm -q --ignore-unmatch -- "$f"
     done <<<"$removed"
   fi
-  git checkout upstream/main -- "$p"
+  git checkout "$UPSTREAM_REF" -- "$p"
 }
 
 # The backup points at HEAD from before the checkout. Checkout does not move
@@ -204,7 +238,7 @@ run_apply() {
   ensure_state_ignored
   read_upgrade_state
   local upstream_sha
-  upstream_sha="$(git rev-parse upstream/main)"
+  upstream_sha="$(git rev-parse "${UPSTREAM_REF}^{commit}")"
 
   local dirty untracked
   dirty="$(git diff --name-only -- "${FRAMEWORK_PATHS[@]}" 2>/dev/null || true)"
@@ -219,7 +253,7 @@ run_apply() {
 
   local backup_name=""
   if [[ "$APPLIED_COMMIT" == "$upstream_sha" ]]; then
-    echo "Applied hash already matches upstream/main (${upstream_sha})."
+    echo "Applied hash already matches ${UPSTREAM_REF} (${upstream_sha})."
     echo "Skipping checkout."
   else
     backup_name="backup/pre-upgrade-$(date +%Y%m%d)"
@@ -228,7 +262,7 @@ run_apply() {
     fi
     git branch "$backup_name"
     echo "Backup branch: ${backup_name}"
-    echo "Updating framework source from ${upstream_sha}:"
+    echo "Updating framework source from ${UPSTREAM_REF} (${upstream_sha}):"
     local p
     for p in "${FRAMEWORK_PATHS[@]}"; do
       echo "  - $p"
@@ -269,18 +303,24 @@ run_apply() {
 
   if [[ "$APPLIED_COMMIT" != "$upstream_sha" ]]; then
     write_upgrade_state "$upstream_sha"
-    echo "Recorded ${upstream_sha} in agentic/.upgrade-state"
+    echo "Recorded ${upstream_sha} (${BRANCH}) in agentic/.upgrade-state"
+  elif [[ "$APPLIED_BRANCH" != "$BRANCH" ]]; then
+    write_upgrade_state "$upstream_sha"
   fi
 
   remove_upgrade_backups
 
   echo ""
   echo "Upgrade complete. No commit was created."
+  if [[ "$BRANCH" != "main" ]]; then
+    echo "Applied branch ${BRANCH}, not main. Do not commit these framework paths to"
+    echo "the project origin. Run scripts/upgrade.sh --apply to return to main."
+  fi
   local stat
   stat="$(git diff --cached --stat -- "${FRAMEWORK_PATHS[@]}" 2>/dev/null || true)"
   if [[ -n "$stat" ]]; then
     echo ""
-    echo "Framework paths staged from upstream/main:"
+    echo "Framework paths staged from ${UPSTREAM_REF}:"
     printf '%s\n' "$stat"
   fi
 }
@@ -294,7 +334,7 @@ fi
 
 fetch_upstream
 read_upgrade_state
-upstream_sha="$(git rev-parse upstream/main)"
+upstream_sha="$(git rev-parse "${UPSTREAM_REF}^{commit}")"
 
 if [[ "$MODE" == "check" ]]; then
   if print_version_status "$upstream_sha"; then

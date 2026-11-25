@@ -20,6 +20,15 @@ evidence by actually running something. You run in parallel with it. Both feed t
 `<ticket-folder>/pre-plan/specialists/repro.md`. `Task(prd)` reads a condensed
 `Pre-plan context:` built from this tree.
 
+## Inputs (from the parent prompt)
+
+- Ticket folder path, goal, `ticket_type`, `project_maturity`, and `scope`.
+- `ticket.md` and `attachments/` when present, plus every other file the team left in the ticket
+  folder (notes, plans, logs, earlier analyses). Skip only the pipeline's own files: `_state.json`,
+  `_notes.md`, `pre-plan/`, `_run/`, `prd.md`, `spectech.md`, `tasks.md`, `spec-review.md`,
+  `qa-report.md`, `summary.md`. These files often carry the reproduction data (an access key, a
+  payload, a log excerpt) the ticket text omits.
+
 ## When you run
 
 - **Bug/issue tickets:** pre-plan routing schedules you **unconditionally**.

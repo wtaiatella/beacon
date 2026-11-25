@@ -28,7 +28,9 @@ persists your report as `pre-plan/review.md` and your decision as `pre-plan/gate
 
 ## Inputs (from the parent prompt)
 
-- Ticket folder path and goal (and `ticket.md` when present).
+- Ticket folder path and goal (and `ticket.md`, `attachments/`, and the other team files in the
+  folder when present — the same set `flow-discovery` reads). A team file that holds a decision or a
+  fact the brief ignores is a finding.
 - `attempt` — 1 on the first review, incremented on each rework.
 - The confidence threshold (default **90%**; `--confidence N` overrides).
 - On a rework, the previous report's scores.

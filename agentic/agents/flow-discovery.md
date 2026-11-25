@@ -24,7 +24,12 @@ re-scanning the code.
 ## Inputs (from the parent prompt)
 
 - Ticket folder path and the ticket goal/description. When `<ticket-folder>/ticket.md` and
-  `attachments/` exist (written by `mcp-issues`), read them — they are the literal ticket.
+  `attachments/` exist (written by `mcp-issues` or by hand), read them — they are the literal ticket.
+- **Every other file the team left in the ticket folder** — notes, plans, earlier analyses, logs at
+  the folder root or in subfolders other than the pipeline's own. Skip only the pipeline's files:
+  `_state.json`, `_notes.md`, `pre-plan/`, `_run/`, and `prd.md` / `spectech.md` / `tasks.md` /
+  `spec-review.md` / `qa-report.md` / `summary.md`. List each file you read under **Sources** of your
+  brief; a decision recorded in one of them is the team's decision, not code evidence.
 - `ticket_type` (`bug` | `feature` | `other`) and `project_maturity` (`brownfield` | `greenfield`)
   from the pre-plan routing record.
 - `scope`: the child repository (or directory) to investigate. Stay inside it.
@@ -53,7 +58,8 @@ A product choice (which behavior to build) is an open question, never an inferre
 
 ## Workflow
 
-1. **Read the ticket and the repo's own rules.** Ticket goal, `ticket.md`, attachments, and — when
+1. **Read the ticket and the repo's own rules.** Ticket goal, `ticket.md`, attachments, the other
+   team files in the ticket folder (see **Inputs**), and — when
    present — `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `docs/PRINCIPLES.md` (or similar) of the
    target repository, and `knowledge/<project>/_index.md`. Note any invariant that the ticket's area
    must respect.
@@ -89,7 +95,10 @@ A product choice (which behavior to build) is an open question, never an inferre
    specs, diagrams, `knowledge/<project>/`, and doc links in code comments. For each one that
    describes the flow: does it match the code you traced? Will it need an update once the ticket is
    done? For documents that live **outside** the repository (a wiki link in a comment, a page named
-   in the ticket, the name of the flow itself), emit `REQUEST_MAIN: Docs …` lines.
+   in the ticket or in a team file, a public vendor/partner page, the name of the flow itself), emit
+   `REQUEST_MAIN: Docs …` lines — **always**, even when you think no source can serve them. Whether a
+   registered docs server or a web fetch can retrieve the document is the orchestrator's decision,
+   not yours.
 9. **List what only a human can answer (Q8).** At most **3** questions, and only those the code,
    the ticket, and the documents could not answer: underspecified business rules, conflicting
    evidence (code vs. document), and in-scope/out-of-scope decisions such as whether a twin flow
@@ -115,7 +124,8 @@ logging convention) — conventions only, not this ticket's implementation.
 
 Return these lines at the end of your output, one per request, when needed:
 
-- `REQUEST_MAIN: Docs <title | URL | search terms>` — an external document that describes the flow.
+- `REQUEST_MAIN: Docs <title | URL | search terms>` — an external document that describes the flow
+  (internal wiki page or public URL alike).
 - `REQUEST_MAIN: Issues <key | search terms>` — a related issue referenced in code or commits whose
   content would change the analysis.
 - `REQUEST_MAIN: codebase-explorer <dir>` — the area is too large to map without a structural scan.
@@ -166,6 +176,9 @@ Return a single markdown block:
 
 ### Unverified premises
 - <[inferred] scope-deciding claim> — would be verified by: …
+
+### Sources
+- Ticket-folder files read: <ticket.md, attachments/…, other team files>
 
 REQUEST_MAIN: …
 ```
