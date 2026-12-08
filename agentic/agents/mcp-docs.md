@@ -28,8 +28,9 @@ persona), the orchestrator attaches your brief to that persona's next prompt.
   user selected during `/setup-workspace`).
 - The request: document titles, URLs, or search terms (from `flow-discovery`'s `REQUEST_MAIN: Docs`
   lines or from the ticket text).
-- Optional: the **Flow today (as-is)** and **Where it lives** sections of the flow-discovery brief,
-  so you can compare the documents with the code.
+- Optional: pass 1's claims and oracle, or pass 2's chain and **Where it lives**, so you can
+  compare the documents with the code. Before pass 1 these sections do not exist yet; answer from
+  the document alone and say the code was not available to compare.
 
 ## Toolbox
 
@@ -55,9 +56,10 @@ persona), the orchestrator attaches your brief to that persona's next prompt.
    in question.
 2. Read each kept document. Extract only what bears on the ticket: the described flow, rules,
    contracts, decisions, owners.
-3. When the flow-discovery sections were passed, compare: does the document match the code? A
+3. When pass 1 or pass 2 sections were passed, compare: does the document match the code? A
    mismatch is a finding — either the document is stale or the code drifted from the documented rule;
-   say which you think it is and why, labeled `[inferred]`.
+   say which you think it is and why, labeled `[inferred]`. When those sections were not passed,
+   do not invent a comparison.
 4. Say whether each document will likely need an update once the ticket's change lands.
 
 ## Completion Output

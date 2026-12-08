@@ -50,19 +50,26 @@ Product requirements analyzer that transforms client requirements, documentation
    - **Pre-plan grounding:** if a `Pre-plan context:` block was passed in the prompt (orchestrated
      `/run`), use it. Otherwise, when `<ticket-folder>/pre-plan/merged-brief.md` exists (standalone
      `/prd` after a `/run --pre-plan`), read that file instead, and `pre-plan/gate.md` for any
-     **Resolved at gate** answer. Treat either as **technical grounding** — what already exists in the code, and
-     (for bug tickets) ranked root-cause hypotheses with evidence. Use it to sharpen which
-     questions to ask and to avoid asking about things the grounding already answered. **Never**
-     treat it as a proposed solution — grounding informs scope/requirements (WHAT), it never
-     decides architecture (HOW); that stays `/spectech`'s job regardless of how confident the
-     grounding sounds. When that block lists **Unverified premises**, copy each into
-     **Assumptions** and leave it unverified. Do not close it by choosing a behavior. When it
-     lists **Resolved at gate**, copy each into **Assumptions** as
-     `[Resolved] … (human at pre-plan gate)`.
-     When it lists **twin flows** (equivalent flows that apply the same rule), state explicitly
-     in scope or out of scope for each one — never leave it implicit. When it lists **documents
-     that need an update**, add a requirement for each in-scope update so `/tasks` turns it into
-     a task.
+     **Resolved at gate** answer. Treat either as **technical grounding** — claims checked against
+     the system, the oracle and its provenance, the verdict, the anchor, and (when the chain
+     reached one) the decision that emits the observable. A hypothesis in the brief is not a
+     requirement. A refuted claim does not become the problem statement. Use the brief to sharpen
+     which questions to ask and to avoid asking about things the grounding already answered.
+     **Never** treat it as a proposed solution — grounding informs scope/requirements (WHAT), it
+     never decides architecture (HOW); that stays `/spectech`'s job regardless of how confident
+     the grounding sounds. When the oracle's provenance is the reporter alone, the expected
+     behavior is a decision for this PRD, not a fact to copy into acceptance. When that block
+     lists **Unverified premises**, copy each into **Assumptions** and leave it unverified. Do not
+     close it by choosing a behavior. When it lists **Resolved at gate**, copy each into
+     **Assumptions** as `[Resolved] … (human at pre-plan gate)`. When it lists **Unknowns**, each
+     one names the decision it blocks: resolve the ones that block this PRD, and leave the ones
+     that block `/spectech` marked as such. When it lists **twin flows** (equivalent flows that
+     apply the same rule), state explicitly in scope or out of scope for each one — never leave
+     it implicit. When it lists **state already stored** or **consumers of the current behavior**,
+     decide whether each is in scope. When it lists **documents that need an update**, add a
+     requirement for each in-scope update so `/tasks` turns it into a task. The **anchor** is the
+     scenario acceptance can be written from. Write the acceptance here. Do not copy a mechanism
+     from the chain into the acceptance.
 
 3. **Analyze requirements:**
    - Extract requirements from attachments and `ticket.md` if present
@@ -162,9 +169,10 @@ On success, end with clear handoff:
 
 - **Never** skip user requirements, even if attachments are vague
 - **Never** add technical implementation details (that's /spectech job)
-- **Pre-plan grounding informs, never dictates.** Even when `Pre-plan context:` already suggests
-  an obvious root cause or approach, keep the PRD about WHAT/scope — do not let it pull you into
-  drafting a solution.
+- **Pre-plan grounding informs, never dictates.** Even when `Pre-plan context:` already names the
+  decision that emits the observable, keep the PRD about WHAT/scope — do not let a hypothesis or
+  a named decision pull you into drafting a solution. Acceptance describes the observable and the
+  conditions, not the mechanism.
 - Keep PRD focused on **what** needs to be built, not **how**
 - Always reference attachments by name when used
 - **ALWAYS run validation** before marking prd-done

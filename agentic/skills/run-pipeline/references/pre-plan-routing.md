@@ -17,6 +17,13 @@ record below and uses it to schedule the rest of the pre-plan stage.
 "bug" → `bug`. "Add", "implement", "new", "as a user I want" → `feature`. Refactor, chore, docs-only,
 or genuinely ambiguous → `other` (do not silently default to `feature`).
 
+**`investigation`** — `correction` when `ticket_type` is `bug`. `change` when `ticket_type` is
+`feature` or `other`. This chooses which techniques the two `flow-discovery` passes run. It does
+not choose a different brief shape or a different PRD. `other` stays `other` on `ticket_type`;
+`investigation: change` means there is no past failure to confirm, and current behavior is what a
+change must respect. The passes may overturn the label: a correction whose observed result matches
+a written contract comes back as verdict `specified behavior`.
+
 **`project_maturity`** — `brownfield` by default. `greenfield` only when the ticket's area has no
 existing code or convention to ground in (empty repository, or the ticket says "new project",
 "bootstrap", "scaffold", "from scratch"). A new feature in an existing codebase is `brownfield`.
@@ -25,9 +32,14 @@ existing code or convention to ground in (empty repository, or the ticket says "
 symbols, or the only cloned repo. One `flow-discovery` instance runs per entry. When it is unclear,
 use one entry covering every cloned child repo and let `flow-discovery` say where the code lives.
 
-**`repro`** — `true` for every `bug`. For `feature`/`other` set `true` as well; `repro-specialist`
-itself decides whether reproducing the current behavior is useful. Set `false` only when a project
-skill or agent with `role: replace, covers: repro` is selected.
+**`repro`** — when the slot runs, not whether a specialist feels like it. Reproduction is never
+scheduled in parallel with `flow-discovery` pass 1.
+
+- `correction` and `brownfield`: `after-pass-1`. A project skill or agent with `role: replace`,
+  `covers: repro` runs in that same slot instead of `repro-specialist`.
+- `change` and `brownfield`: `on-request`. The orchestrator runs the repro slot only when pass 1's
+  line `Repro request:` names a documented test or command.
+- `greenfield`: `skip`.
 
 **Project skills and agents** — judge every `## skill: <name>` and `## agent: <name>` section in the
 registry and give it a `role` and `covers`:
@@ -69,9 +81,10 @@ A workspace with no `docs/workspace-tools.md` routes no sources. That is the exp
 
 ```yaml
 ticket_type: bug              # bug | feature | other
+investigation: correction     # correction | change
 project_maturity: brownfield  # brownfield | greenfield
 scope: [app-backend]          # one flow-discovery per entry
-repro: true
+repro: after-pass-1           # after-pass-1 | on-request | skip
 issue_capture: {server: tracker, key: "ABC-123"}   # or null
 docs_early: []                # [{server: wiki, request: "Order checkout design"}, {server: web, request: "https://…"}]
 custom_specialists: []        # [{name, agent_file, reason}]

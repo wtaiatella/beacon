@@ -156,19 +156,20 @@ and responsibilities below are shared.)
 | dev-reviewer | Code quality reviewer | /run (after /dev) |
 | sre-reviewer | Infra quality reviewer | /run (after /sre) |
 | data-reviewer | Data quality reviewer | /run (after /data) |
-| pre-plan-reviewer | Pre-plan gate: scores the merged brief (eight questions answered, cited files spot-checked) and decides PROCEED / REWORK / ASK_USER before `/prd` ever runs | /run (after the pre-plan merge, before `Task(prd)`) |
+| pre-plan-reviewer | Pre-plan gate: scores the merged brief (claims, oracle, symptom status, emitting decision or an explicit stop, fence, unknowns) and decides PROCEED / REWORK / ASK_USER before `/prd` ever runs | /run (after the pre-plan merge, before `Task(prd)`) |
 
 **Pre-plan grounding (read-only; always available — no MCP/config required):**
 
 | Name | Role | Used By |
 |------|------|---------|
-| flow-discovery | One end-to-end investigation of the code the ticket touches: where it lives, how the flow works today (happy and error path), what is coupled, parallel equivalent flows (twins that must change together, analogs to pattern after), the area's convention, risks and side effects, which documents describe the flow and whether they need an update, and at most 3 questions only a human can answer. One instance per child repo in scope | /run pre-plan stage |
-| repro-specialist | Empirical reproduction (always for bug tickets; agent's own judgment otherwise); shares its procedure with `/fix` via the `repro` skill. A project skill or agent registered by `/setup-workspace` may replace it for a ticket when routing says so | /run pre-plan stage |
+| flow-discovery | Two ordered passes over the code the ticket touches. Pass 1: claims, where the "should" comes from, and the entry point. Pass 2, after reproduction: the chain up to the decision that emits the observable, the fence, twins and analogs, and the anchor. One instance per child repo in scope. Never proposes a solution | /run pre-plan stage |
+| repro-specialist | Reobserves the symptom after pass 1, using only repo-documented commands. Runs for every correction on existing code. For a change, runs only when pass 1 names a documented test. Skipped when there is no code to run. Shares its procedure with `/fix` via the `repro` skill. A project skill or agent registered by `/setup-workspace` may replace it when routing says so | /run pre-plan stage |
 
 **Pre-plan routing** is done by the main loop itself (no subagent), following
-`run-pipeline/references/pre-plan-routing.md`: ticket type, `project_maturity`, which child repos
-are in scope, whether to reproduce, which project skills/agents replace or complement a built-in,
-and which registered docs/issues sources apply.
+`run-pipeline/references/pre-plan-routing.md`: ticket type, `investigation` (`correction` or
+`change`), `project_maturity`, which child repos are in scope, when the repro slot runs, which
+project skills/agents replace or complement a built-in, and which registered docs/issues sources
+apply. The order is fixed: named documents, pass 1, reproduction, pass 2.
 
 **Project maturity (`greenfield` vs. `brownfield`):** routing classifies `project_maturity` per
 ticket area — `brownfield` (default) when this area has existing code/conventions to ground in,

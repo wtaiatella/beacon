@@ -18,8 +18,9 @@ Output: Analysis report with recommended patterns + guidelines
 Under orchestrated `/run`, the pre-plan stage already produced a grounding brief
 (`<ticket-folder>/pre-plan/specialists/flow-discovery*.md`, merged into
 `pre-plan/merged-brief.md`) **before** `/spectech` ever runs — it contains the file map, the
-flow as it works today, coupling, twin and analog flows, the area's convention, and
-test/observability coverage for this ticket's area, gathered read-only, WHAT-before-HOW. **Read these
+chain up to the decision that emits the observable (or the attachment point, for a change), the
+contracts and data as they exist today, twins and analogs, coverage, and the anchor, gathered
+read-only, WHAT-before-HOW. Hypotheses in that brief are not a chosen design. **Read these
 first.** They typically cover most of Phase 1 and Phase 2 below already. Run the scans in Phase 1/
 Phase 2 only to **fill gaps** the briefs didn't cover, or in full when no pre-plan briefs exist
 (standalone `/spectech`, or `--skip plan` was used). Never discard available grounding and
