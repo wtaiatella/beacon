@@ -199,6 +199,38 @@ print_version_status() {
   return 1
 }
 
+# git rm and git checkout take the index lock and abort at once when it is
+# held. git diff does not, which is why a preview still prints. The holder is
+# usually gone a moment later (an editor status refresh, or the previous git
+# releasing the lock). Wait that out. Do not delete index.lock.
+git_index() {
+  local attempt=1 status errfile
+  errfile="$(mktemp)"
+  while true; do
+    if "$@" 2>"$errfile"; then
+      cat "$errfile" >&2
+      rm -f "$errfile"
+      return 0
+    fi
+    status=$?
+    if grep -q 'index\.lock' "$errfile" && [[ "$attempt" -lt 40 ]]; then
+      if [[ "$attempt" -eq 1 ]]; then
+        echo "    index is busy; waiting for the other git process to release it..." >&2
+      fi
+      attempt=$((attempt + 1))
+      sleep 0.25
+      continue
+    fi
+    if grep -q 'index\.lock' "$errfile"; then
+      echo "error: the git index stayed busy. Another process is using this repository." >&2
+      echo "Close the editor's source control for this repo, or wait, then re-run." >&2
+    fi
+    cat "$errfile" >&2
+    rm -f "$errfile"
+    return "$status"
+  done
+}
+
 # Copy one framework path from upstream/<branch> into the worktree and the index,
 # including deletions. Does not commit.
 sync_framework_path() {
@@ -207,15 +239,17 @@ sync_framework_path() {
     echo "    skip $p (not on ${UPSTREAM_REF})"
     return 0
   fi
-  local removed
-  removed="$(git diff --name-only --diff-filter=D HEAD "$UPSTREAM_REF" -- "$p" 2>/dev/null || true)"
-  if [[ -n "$removed" ]]; then
-    while IFS= read -r f; do
-      [[ -z "$f" ]] && continue
-      git rm -q --ignore-unmatch -- "$f"
-    done <<<"$removed"
+  # Tree-to-tree, so listing deletions does not refresh or lock the index.
+  local -a removed=()
+  local f
+  while IFS= read -r f; do
+    [[ -z "$f" ]] && continue
+    removed+=("$f")
+  done < <(git diff-tree -r --diff-filter=D --name-only --no-commit-id HEAD "$UPSTREAM_REF" -- "$p" || true)
+  if [[ ${#removed[@]} -gt 0 ]]; then
+    git_index git rm -q --ignore-unmatch -- "${removed[@]}"
   fi
-  git checkout "$UPSTREAM_REF" -- "$p"
+  git_index git checkout "$UPSTREAM_REF" -- "$p"
 }
 
 # The backup points at HEAD from before the checkout. Checkout does not move
