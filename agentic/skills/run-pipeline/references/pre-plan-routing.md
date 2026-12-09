@@ -28,6 +28,18 @@ a written contract comes back as verdict `specified behavior`.
 existing code or convention to ground in (empty repository, or the ticket says "new project",
 "bootstrap", "scaffold", "from scratch"). A new feature in an existing codebase is `brownfield`.
 
+**`pre_plan_mode`** — how much pre-plan grounding to run:
+
+- `skip`: `--skip pre-plan` was passed, **or** `project_maturity` is `greenfield` with
+  `issue_capture: null` and `docs_early: []` (nothing existing to trace or fetch; go straight to
+  `Task(prd)` and let `prd-discovery` refine scope if needed).
+- `single-pass`: `investigation` is `change` and `project_maturity` is `brownfield` (feature or
+  refactor in existing code, with no failure symptom to reproduce first). Runs `flow-discovery`
+  once (`Pass: single`), skipping the Pass 1 → Repro → Pass 2 split unless `single-pass`
+  explicitly requests a characterizing test or external doc.
+- `full`: `investigation` is `correction` and `project_maturity` is `brownfield` (the two-pass
+  sequence: `Pass 1 → Repro → Pass 2 → pre-plan-reviewer`).
+
 **`scope`** — the child repositories the ticket touches: named in the ticket, implied by its
 symbols, or the only cloned repo. One `flow-discovery` instance runs per entry. When it is unclear,
 use one entry covering every cloned child repo and let `flow-discovery` say where the code lives.
@@ -83,6 +95,7 @@ A workspace with no `docs/workspace-tools.md` routes no sources. That is the exp
 ticket_type: bug              # bug | feature | other
 investigation: correction     # correction | change
 project_maturity: brownfield  # brownfield | greenfield
+pre_plan_mode: full           # full | single-pass | skip
 scope: [app-backend]          # one flow-discovery per entry
 repro: after-pass-1           # after-pass-1 | on-request | skip
 issue_capture: {server: tracker, key: "ABC-123"}   # or null
