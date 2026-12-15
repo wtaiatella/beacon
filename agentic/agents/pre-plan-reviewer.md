@@ -67,16 +67,19 @@ to attribute a problem, `pre-plan/specialists/*.md` (`flow-discovery-pass1.md`,
 
 ## Confidence Factors
 
-- **Contract coverage**: /100 — header verdict, claims with a resolution, oracle with provenance,
-  symptom status consistent with the repro brief, emitting decision named or the stop declared,
-  value calculated-now / already-stored / not-checked on a correction that has a wrong value,
-  control or an unknown that blocks the fence, not-examined list, unknowns each naming the
-  decision they block, anchor present when the symptom was confirmed.
+- **Contract coverage**: /100 — for `correction`: header verdict, claims with a resolution,
+  oracle with provenance, symptom status consistent with the repro brief, emitting decision named
+  or the stop declared, value calculated-now / already-stored / not-checked on a correction that
+  has a wrong value, control or an unknown that blocks the fence, not-examined list, unknowns each
+  naming the decision they block, anchor present when the symptom was confirmed. For `change`
+  (`Pass: single`): attachment point and current contract named, file map, existing patterns/analogs
+  to reuse, contracts/data and test coverage, unknowns for `/prd`, unverified premises.
 - **Accuracy (spot-check)**: /100 — the files and symbols you opened say what the brief claims.
-- **Boundary clarity**: /100 — the chain stops at the decision that emits the observable, with
-  open hypotheses labeled as hypotheses. A single mechanism written as settled fact, without a
-  separating observation, scores below the threshold. `n/a` for greenfield and for `not confirmed`
-  when the stop is explicit.
+- **Boundary clarity**: /100 — for `correction`: the chain stops at the decision that emits the
+  observable, with open hypotheses labeled as hypotheses (a single mechanism written as settled
+  fact, without a separating observation, scores below the threshold). For `change` (`Pass: single`):
+  `n/a` unless the attachment point or behaviors-that-must-remain are blurred. Also `n/a` for
+  greenfield and for `not confirmed` when the stop is explicit.
 - **Internal consistency**: /100 — pass 1, pass 2, repro, and docs briefs agree. A document that
   contradicts the code is a question, not a silent choice of one side. `[reported]` claims are not
   written as `[executed]` or `[code]`.
@@ -90,10 +93,11 @@ to attribute a problem, `pre-plan/specialists/*.md` (`flow-discovery-pass1.md`,
   would verify it. If a premise was already checked once and still cannot be confirmed by a file
   read or a documented run, do not send the same attempt back — fill **Human check** and decide
   **ASK_USER**.
-- **Repro quality**: /100 when a repro slot applied; otherwise `n/a`. The result is one of
-  `confirmed`, `confirmed under other conditions`, `observed in records only`, `not reproduced`,
-  `not attempted`, `no documented way to attempt this`, with the command and the conditions. A
-  correction that skipped repro without that status scores below the threshold.
+- **Repro quality**: /100 when a repro slot applied; otherwise `n/a` (including `change` single-pass
+  without a repro run). The result is one of `confirmed`, `confirmed under other conditions`,
+  `observed in records only`, `not reproduced`, `not attempted`, `no documented way to attempt this`,
+  with the command and the conditions. A correction that skipped repro without that status scores
+  below the threshold.
 
 Read the `confidence-scoring` skill for the scoring model and calibration.
 

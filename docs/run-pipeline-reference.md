@@ -216,9 +216,9 @@ User → Main session agent (reads run-pipeline skill)
        → pre-plan-repo.sh sync (clean scope repos checkout their default branch)
        → pre-plan-repo.sh related (branches and commits by ticket key)
        → [if the ticket names a document] Task(mcp-docs)
-       → Task(flow-discovery) pass 1 (parallel across repos only)
-       → repro slot (after pass 1; skipped for greenfield; on-request for a change) + pass-1 Docs|Issues requests
-       → Task(flow-discovery) pass 2 → complements and custom specialists
+       → Task(flow-discovery): Pass: single (change) or pass 1 (correction)
+       → repro slot when the mode requires it + Docs|Issues requests
+       → pass 2 on full mode only → complements and custom specialists
        → merge (merged-brief.md) → Task(pre-plan-reviewer) self-heal → PROCEED / REWORK / ASK_USER
      → Task(prd) (condensed **Pre-plan context:**) → Task(spectech) → Task(tasks) ↔ Task(plan-reviewer) self-heal (max iterations) → Task(scrum) plan gate
      → §5 Pre-check — branch gate: protected branch? stop (abort / stay / create + approve a name); checkout only, never a worktree
@@ -239,7 +239,7 @@ Persona subagents do the work. The main agent coordinates, parses results, and a
 
 ## Parallelism
 
-- **Pre-plan:** routing in the main session → optional **`Task(mcp-issues)`** capture → **`pre-plan-repo.sh sync`** then **`related`** → documents the ticket names → **`Task(flow-discovery)` pass 1** (parallel across repos only) → repro slot and pass-1 document requests → **`Task(flow-discovery)` pass 2** → complements → merge → **`Task(pre-plan-reviewer)`** → **`Task(prd)`**. Reproduction does not run beside pass 1. See **Pre-plan gather** and the skill.
+- **Pre-plan:** routing in the main session → optional **`Task(mcp-issues)`** capture → **`pre-plan-repo.sh sync`** then **`related`** → documents the ticket names → **`Task(flow-discovery)`** (`Pass: single` or pass 1, parallel across repos) → repro only when that mode calls for it → pass 2 on `full` → complements → merge → **`Task(pre-plan-reviewer)`** → **`Task(prd)`**. Reproduction does not run beside pass 1. See **Pre-plan gather** and the skill.
 - **Phased specs (`### Phase 1:` …):** **At most one** spec phase per **`Task(dev|sre|data)`** — do not delegate a single implementation **`Task`** that covers multiple phases. After phase *k*’s implementation **`Task`**(s) finish, run **implementation review + `/scrum`** for that phase (default batched reviewers + scrum vs **`--manual`** per-track rules in the skill) **before** phase *k+1* implementation. If every phase is the same domain (e.g. all `[dev]`), use **separate** **`Task(dev)` per phase** anyway.
 - **Implementation:** Within **one** phase, `/dev` + `/sre` + `/data` may launch in parallel using `run_in_background: true` + `Await` (see skill). **Exception — `--manual`:** domain tracks run **sequentially** (dev → sre → data per spec) **within that phase**; no parallel impl in that mode.
 - **Review:** Domain reviewers in parallel **for that phase**, then `/scrum` with collected scores **for that phase**. **Exception — `--manual`:** per-track reviewer + scrum after each track **within the phase** (see skill).
@@ -251,11 +251,11 @@ Persona subagents do the work. The main agent coordinates, parses results, and a
 **Authoritative procedure:** skill **`run-pipeline`** — heading **Pre-plan context (flow discovery + repro + optional sources)**, plus **`references/pre-plan-routing.md`**. Summary:
 
 1. **Routing (main session, no `Task`)** — ticket type, `investigation` (`correction` or `change`), `project_maturity`, repos in `scope`, when the repro slot runs (`after-pass-1`, `on-request`, or `skip`), project skills/agents (`replace` / `complement` / `skip`), custom specialists, and which registered `docs` / `issues` servers apply. Persisted as **`pre-plan/specialists/routing.md`**.
-2. **Issue capture** — **`Task(mcp-issues)`** writes **`ticket.md`** in markdown and **`attachments/`** when the ticket has an issue key and an `issues` server is registered. A `.zip` is extracted one level. **Not obtained** files (corrupt or unreadable) stop for a question before pass 1. The download command, including redirect flags, lives in **`WORKSPACE.md`**.
-3. **Repo sync and related work** — **`pre-plan-repo.sh sync`** checks a clean scope repo out onto its default branch (`origin/HEAD`). A dirty tree asks the user. **`pre-plan-repo.sh related`** searches branches and commits by ticket key. An already-merged branch is context. An open branch asks whether later implementation continues on it.
-4. **Named documents, then pass 1** — **`Task(mcp-docs)`** only when the ticket itself names a document, then **`Task(flow-discovery)` pass 1** per repo in scope (parallel across repos). Pass 1 records claims, oracle provenance, and the entry. It does not close a cause. A `Missing reference:` line asks the user before pass 2.
-5. **Reproduction and pass-1 requests** — the repro slot, then any **`REQUEST_MAIN: Docs|Issues`** from pass 1. Correction on existing code always gets the slot. A change gets it only when pass 1 names a documented test. Greenfield skips it.
-6. **Pass 2** — **`Task(flow-discovery)` pass 2** traces to the decision that emits the observable, unless pass 1 says `Pass 2: skip`. Complements and custom specialists run after it, with the file map.
+2. **Issue capture** — **`Task(mcp-issues)`** writes **`ticket.md`** in markdown and **`attachments/`** when the ticket has an issue key and an `issues` server is registered. A `.zip` is extracted one level. **Not obtained** files (corrupt or unreadable) stop for a question before grounding. The download command, including redirect flags, lives in **`WORKSPACE.md`**.
+3. **Repo sync and related work** — **`pre-plan-repo.sh sync`** checks a clean scope repo out onto its default branch (`origin/HEAD`). A dirty tree asks the user. **`pre-plan-repo.sh related`** searches branches and commits by ticket key. An already-merged branch is context. An open branch asks whether later implementation continues on it. This step runs for both `full` and `single-pass`.
+4. **Named documents, then grounding** — **`Task(mcp-docs)`** only when the ticket itself names a document. Then **`Task(flow-discovery)`**: `Pass: single` when `pre_plan_mode` is `single-pass` (a change on brownfield), or pass 1 when it is `full` (a correction). A `Missing reference:` line asks the user before the next grounding pass.
+5. **Reproduction and requests** — On `full`, the repro slot, then any **`REQUEST_MAIN: Docs|Issues`** from pass 1. On `single-pass`, this step runs only when the single pass emitted `REQUEST_MAIN:` or a `Repro request:`.
+6. **Pass 2** — On `full`, **`Task(flow-discovery)` pass 2** traces to the decision that emits the observable, unless pass 1 says `Pass 2: skip`. On `single-pass`, pass 2 is not delegated. Complements and custom specialists still run, with the file map.
 7. **Merge** — **`pre-plan/merged-brief.md`**: an **At a glance** preface (summary, first-pass complexity, repos, related work, repo sync), then verdict, claims, where it lives, chain or attachment point, boundary, shared surface, contracts, coverage, documentation, unknowns, anchor, unverified premises.
 8. **Gate** — **`Task(pre-plan-reviewer)`** scores the brief, spot-checks cited files, and decides **PROCEED** / **REWORK** (named delegate and section) / **ASK_USER**; capped by **`--max-preplan-iterations`**.
 9. **`Task(prd)`** — **`Pre-plan context:`** with the condensed, reviewed brief — not raw dumps. **At a glance** is orientation, not a requirement.
