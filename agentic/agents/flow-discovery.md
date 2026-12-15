@@ -39,6 +39,12 @@ re-scanning the code.
 - `investigation` (`correction` | `change`), `ticket_type` (`bug` | `feature` | `other`), and
   `project_maturity` (`brownfield` | `greenfield`).
 - `scope`: the child repository (or directory) to investigate. Stay inside it.
+- **Read from:** `working tree` (default) or `git show origin/<default>:<path>` when the
+  orchestrator could not switch a dirty repo onto its default branch. In that mode, read those
+  paths with `git show` and say which ref the brief describes. Do not checkout.
+- **Related work:** when the prompt includes `pre-plan/specialists/related-work.md`, use it as
+  context. An unmerged branch is not the code under investigation unless the prompt says the
+  user chose to investigate that branch.
 - **Pass 2 also receives** the pass-1 brief, the repro brief (or an explicit "repro skipped"
   note), and any docs briefs already fetched.
 - Optional `Pre-plan review feedback:` — on a rework, address only what it names.
@@ -91,6 +97,10 @@ Do this and stop. Do not write the causal chain, a defect location, or a fix.
    would count as the symptom present. For `change` on brownfield, name a documented test or
    command that already characterizes the attachment point, or `Repro request: none`. For
    greenfield, there is nothing to trace and nothing to run.
+6. **Name a missing reference.** When the ticket cites a document, diagram, page, or file that
+   is not in `attachments/`, not among the team files, and not in a docs brief you were given,
+   add `Missing reference: <what the ticket called it>`. When nothing is missing, write
+   `Missing reference: none`. Do not guess the contents.
 
 **Greenfield:** set `Pass 2: skip`. Record the request as `[reported]`, the external constraints,
 and the product questions no code read can close. If the repository already has a layout, naming,
@@ -191,6 +201,8 @@ as unresolved and continues.
 - **Repro request:** <documented test or command> | none
 - **Entry:** <file:symbol> | not found
 - **Oracle:** <one line> · **Provenance:** contract | previous version | analog | reporter only
+- **Read from:** working tree | `git show origin/<default>`
+- **Missing reference:** none | <what the ticket cited that is not on disk>
 
 ### Claims
 - R1 … `[reported]` · observation | expectation | condition | interpretation

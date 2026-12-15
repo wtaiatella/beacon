@@ -136,8 +136,12 @@ One server may have several (a suite that serves both a wiki and a tracker is `d
 For `docs` and `issues`, also record the tool names the agents should call: `Search tool` and
 `Read tool` (docs), `Fetch tool` and `Search tool` (issues), plus `Key pattern` for issues (the
 key format discovery showed, e.g. `[A-Z][A-Z0-9]+-[0-9]+` or `#[0-9]+`). When the tracker needs a
-separate step to download attachments, note the method in `Attachments` (which environment
-variables hold credentials — never their values). Show the classification to the user in 1c.
+separate step to download attachments, the command itself (redirects, auth, quoted paths) is
+written in `WORKSPACE.md` under **Attachment download** → **Method**. In the registry
+`Attachments` field, name only which environment variables hold credentials — never their
+values, and never the redirect flags. When the fetch tool can return markdown, set
+`Content format` to the parameter the tool expects (the Jira Cloud example is in
+`WORKSPACE.md`). Show the classification to the user in 1c.
 
 Discovery is **bounded**: stop after 3 operations or when you have enough to present to the user.
 Never dump raw API responses into the registry.
@@ -266,7 +270,8 @@ _Last updated: <YYYY-MM-DD> · Updated by: /setup-workspace_
 - **Read tool:** <tool name>        ← docs
 - **Fetch tool:** <tool name>       ← issues
 - **Key pattern:** <regex>          ← issues
-- **Attachments:** <how to download, or "returned inline", or "not available">   ← issues
+- **Attachments:** <variable names, "returned inline", or "not available — see WORKSPACE.md Method">   ← issues
+- **Content format:** <parameter that requests markdown, or "as returned">   ← issues
 - **Suggested use:** <one sentence: when the pre-plan should use this tool>
 
 <Free-form discovered context. Examples:>
@@ -308,6 +313,8 @@ _Last updated: <YYYY-MM-DD> · Updated by: /setup-workspace_
 | `Scope` | free text | Where `mcp-docs` / `mcp-issues` search first |
 | `Search tool` / `Read tool` / `Fetch tool` | tool names | The calls `mcp-docs` / `mcp-issues` make; optional — the agent falls back to the tool list |
 | `Key pattern` | regex | How pre-plan routing recognizes this tracker's keys in ticket text |
+| `Attachments` | variable names, or "returned inline", or "not available" | Where credentials live. The download command, including redirect flags, is `WORKSPACE.md` **Method** |
+| `Content format` | parameter name, or "as returned" | How `mcp-issues` asks the tracker for markdown |
 | `Suggested use` | one sentence | Read during pre-plan routing |
 
 **Required field semantics (specialist sections):**

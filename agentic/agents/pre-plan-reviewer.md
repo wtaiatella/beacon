@@ -52,6 +52,14 @@ to attribute a problem, `pre-plan/specialists/*.md` (`flow-discovery-pass1.md`,
   You do not ask for a blind re-run of the whole stage.
 - **Spot-check, do not re-investigate.** Open at most 5 cited files. Prefer the entry, the
   emitting decision, and one twin. A claim that does not hold is a finding.
+- **At a glance is a preface.** It may sit above the header. It restates labeled facts (summary,
+  first-pass complexity, repos, related work, repo sync). A claim that appears only there, with
+  no evidence label in the body, is an evidence-quality finding. Complexity is a first-pass
+  signal, not scope for `/prd`.
+- **A missing file already decided is not a second question.** When **Unverified premises**
+  records that the human chose to continue without a named attachment or document, do not open
+  **Human check** for that same file. When the gap is still open and it would decide the oracle
+  or the fence, **ASK_USER**.
 - **Mode decides which sections must be full.** A greenfield brief with `Pass 2: skip` and verdict
   `no code to trace` is not missing a chain. A change brief is not missing a defect. A correction
   that stopped because the symptom was not confirmed is not missing a cause. An empty section that
