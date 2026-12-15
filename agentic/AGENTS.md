@@ -229,8 +229,9 @@ Analyzing on the protected/default branch is fine, and often correct (it reflect
 **hard** protected-branch gate (abort / stay / create-and-approve-a-name) fires immediately before
 the **first** implementation `Task(dev|sre|data)` — the first point the pipeline actually writes
 product code. **Never a git worktree.** Every branch change is a normal `git checkout` on the
-existing working tree. Pre-plan may checkout a clean child repo onto its default branch
-(`origin/HEAD`) so investigation does not read another ticket's branch; a dirty tree stops for a
+existing working tree. Pre-plan may checkout a clean child repo onto the remote HEAD
+(refreshed after fetch; the local `origin/HEAD` is used only when that query fails, and the
+result says so) so investigation does not read another ticket's branch; a dirty tree stops for a
 question. See the `run-pipeline` skill — **§1**, **Pre-plan repo sync**, **§5 Pre-check — branch gate**.
 
 **Reject invalid orchestration:** treat a `/run` as failed (do not report success) if you see `ORCHESTRATION_ABORTED`, single-agent implementation instead of `Task` delegations, `Skipped:` of the PRD/Spectech/Tasks segment/qa/summary/reviews without the matching `--skip`, a single `Task(dev|sre|data)` spanning multiple `### Phase N:` blocks, or a persona editing `tasks.md` checkboxes/`_state.json`/`status` before `Task(scrum)` PROCEED. Full list in the `run-pipeline` skill.
