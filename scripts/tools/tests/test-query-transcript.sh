@@ -35,7 +35,27 @@ cat >"$tmp/transcripts/chat.jsonl" <<'EOF'
 {"role":"assistant","content":"Second line with MAGICWORD in it"}
 EOF
 
-out=$(python3 "$QT" --workspace-root "$tmp/ws" --session-id "$sid" --transcript-root "$tmp/transcripts")
+# Missing HOME must fail before looking for transcripts in the current directory.
+for mode in unset empty; do
+  status=0
+  (
+    unset HOME QUERY_TRANSCRIPT_ROOT
+    if [ "$mode" = empty ]; then export HOME=""; fi
+    python3 "$QT" --workspace-root "$tmp/ws" --session-id "$sid"
+  ) >"$tmp/stdout" 2>"$tmp/stderr" || status=$?
+  if [ "$status" -ne 1 ] || ! grep -Fq 'invalid or missing HOME; set --home' "$tmp/stderr"; then
+    echo "FAIL: HOME $mode, expected configuration error, got exit $status" >&2
+    exit 1
+  fi
+done
+
+override_home="$tmp/home/.cursor/projects/IrrelevantWhenOverride"
+mkdir -p "$override_home"
+cp -R "$tmp/transcripts" "$override_home/agent-transcripts"
+explicit=$(env -u HOME -u QUERY_TRANSCRIPT_ROOT python3 "$QT" --workspace-root "$tmp/ws" --session-id "$sid" --home "$tmp/home")
+echo "$explicit" | grep -q 'Hello from user'
+
+out=$(env -u HOME python3 "$QT" --workspace-root "$tmp/ws" --session-id "$sid" --transcript-root "$tmp/transcripts")
 echo "$out" | grep -q 'Hello from user' || {
   echo "FAIL: expected user line" >&2
   exit 1
@@ -63,7 +83,7 @@ echo "$out2" | grep -q 'Reply without magicword' && {
 export QUERY_TRANSCRIPT_ROOT="transcripts-fix"
 mkdir -p "$tmp/ws/transcripts-fix"
 cp "$tmp/transcripts/chat.jsonl" "$tmp/ws/transcripts-fix/"
-out3=$(cd "$tmp/ws" && python3 "$QT" --workspace-root "$tmp/ws" --session-id "$sid")
+out3=$(cd "$tmp/ws" && env -u HOME python3 "$QT" --workspace-root "$tmp/ws" --session-id "$sid")
 echo "$out3" | grep -q 'Hello from user' || {
   echo "FAIL: QUERY_TRANSCRIPT_ROOT relative path" >&2
   exit 1

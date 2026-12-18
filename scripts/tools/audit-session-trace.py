@@ -815,7 +815,8 @@ def main(argv: list[str] | None = None) -> int:
     script_dir = Path(__file__).resolve().parent
     workspace = (args.workspace_root or (script_dir / ".." / "..")).resolve()
 
-    home = args.home or Path(os.environ.get("HOME", ""))
+    env_home = os.environ.get("HOME")
+    home = args.home or (Path(env_home) if env_home else None)
     if not home or not home.is_dir():
         print("audit-session-trace: invalid or missing HOME; set --home", file=sys.stderr)
         return 1

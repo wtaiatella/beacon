@@ -36,7 +36,21 @@ not valid json on purpose
 EOF
 touch "$fake_home/.cursor/projects/TestProjectHashHere/agent-transcripts/sample.jsonl"
 
-python3 "$AUDIT" --workspace-root "$tmp/ws" --session-id "$sid" --home "$fake_home" >/dev/null
+# Missing HOME must fail before looking for transcripts in the current directory.
+for mode in unset empty; do
+  status=0
+  (
+    unset HOME QUERY_TRANSCRIPT_ROOT
+    if [ "$mode" = empty ]; then export HOME=""; fi
+    python3 "$AUDIT" --workspace-root "$tmp/ws" --session-id "$sid"
+  ) >"$tmp/stdout" 2>"$tmp/stderr" || status=$?
+  if [ "$status" -ne 1 ] || ! grep -Fq 'invalid or missing HOME; set --home' "$tmp/stderr"; then
+    echo "FAIL: HOME $mode, expected configuration error, got exit $status" >&2
+    exit 1
+  fi
+done
+
+env -u HOME python3 "$AUDIT" --workspace-root "$tmp/ws" --session-id "$sid" --home "$fake_home" >/dev/null
 
 log="$tmp/ws/docs/sessions/$sid/context-audit.log"
 test -f "$log" || {
