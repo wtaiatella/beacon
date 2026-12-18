@@ -36,7 +36,7 @@ If the UI does not show full **`Task`** payloads, document that limitation and r
 1. Start **`/run`** targeting that spec through **§ 5** for **phase 1** until the orchestrator is about to invoke **`Task(dev)`** for **Phase 1**.
 2. **Before** the delegate runs: capture the **full** orchestrator-prepared **`Task(dev)`** prompt (or the closest available: Cursor subagent panel, copy-paste, or logged summary).
 3. **Inspect** the prompt body:
-   - **Must include:** **`### Phase 1:`** (or equivalent) and **only** **`[dev]`**-tagged unchecked task lines for that phase (plus allowed shared blocks per skill: delegation header, **`WORKTREE_PATHS`**, condensed **Pre-plan** if present).
+   - **Must include:** **`### Phase 1:`** (or equivalent) and **only** **`[dev]`**-tagged unchecked task lines for that phase (plus allowed shared blocks per skill: delegation header, the repo checkout as `working_directory`, condensed **Pre-plan** if present).
    - **Must not include:** **`[sre]`** or **`[data]`** **task bullet lines** from phase 1 (search for `[sre]` / `[data]` in the task-list portion). Overview/Scope one-line summaries are allowed per skill; **other domains’ task bullets** are not.
 4. Optionally repeat for **`Task(sre)`** / **`Task(data)`** in the same phase: their payloads must **not** contain the **other** domains’ task bullets.
 

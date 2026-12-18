@@ -9,7 +9,7 @@ Two ideas sit on top of each other:
 - **SDD** (Spec-Driven Development) makes **specs** authoritative: scope, architecture, acceptance criteria, and phases live in `prd.md` / `spectech.md` / `tasks.md` inside a **ticket folder** under `docs/specs/`, not only in chat history.
 - **GSD** (thin vertical slices) keeps each implementation phase **small and independently testable** — a gate between phases instead of one monolithic "do everything" change.
 
-**Flat orchestration** and **least-privilege slices** exist so the system does not recreate the **infinite delegation loops** common in unconstrained multi-agent setups — where one agent spawns another, which spawns another, until context explodes and accountability vanishes. **Only** the `/run` **main session** schedules `Task(prd|spectech|tasks|dev|sre|data|qa|...)`, readonly specialists, and gates; **personas do not nest `Task` on other personas** (flat orchestration — a hard property of the Claude Code / Cursor agent runtime, not just a convention here). Implementers receive **least-privilege** work: **one phase**, **one domain** (e.g. `dev` vs `sre`), and `WORKTREE_PATHS` when needed — not full merged MCP dumps or whole-session transcripts. Readonly specialists write **bounded** artifacts under `<ticket-folder>/_run/`. That structure keeps delegation **finite**, prompts **scoped**, and handoffs **explicit**.
+**Flat orchestration** and **least-privilege slices** exist so the system does not recreate the **infinite delegation loops** common in unconstrained multi-agent setups — where one agent spawns another, which spawns another, until context explodes and accountability vanishes. **Only** the `/run` **main session** schedules `Task(prd|spectech|tasks|dev|sre|data|qa|...)`, readonly specialists, and gates; **personas do not nest `Task` on other personas** (flat orchestration — a hard property of the Claude Code / Cursor agent runtime, not just a convention here). Implementers receive **least-privilege** work: **one phase**, **one domain** (e.g. `dev` vs `sre`), on the repo checkout (never a git worktree) — not full merged MCP dumps or whole-session transcripts. Readonly specialists write **bounded** artifacts under `<ticket-folder>/_run/`. That structure keeps delegation **finite**, prompts **scoped**, and handoffs **explicit**.
 
 **In one line:** `/run <ticket-folder | JIRA-KEY>` loads **[run-pipeline](agentic/skills/run-pipeline/SKILL.md)**: `/prd` → `/spectech` → `/tasks` → implement → review → QA → summary, with gates and least-privilege artifacts under `<ticket-folder>/_run/`.
 
@@ -103,7 +103,7 @@ docs/specs/{YYYY-MM-DD}-{slug}/                   # without a ticket key
 
 ## Orchestration hub
 
-Readonly specialists run **only** from the **orchestrator** (flat delegation). The orchestrator writes their **bounded** briefs under `<ticket-folder>/pre-plan/` (sibling of `_run`). Explorer, scanners, and diffs stay under `<ticket-folder>/_run/`. Implementers get **least-privilege** slices — one phase, one domain, `WORKTREE_PATHS` — not full session dumps.
+Readonly specialists run **only** from the **orchestrator** (flat delegation). The orchestrator writes their **bounded** briefs under `<ticket-folder>/pre-plan/` (sibling of `_run`). Explorer, scanners, and diffs stay under `<ticket-folder>/_run/`. Implementers get **least-privilege** slices — one phase, one domain, the repo checkout (never a git worktree) — not full session dumps.
 
 `Task(do)` applies mechanical edits (spec checkboxes, `_state.json`, `_notes.md`) through the **allowlisted script API**, and only **after** `Task(scrum)` authorizes it for that gate. **Finish** runs `pipeline-finish.sh` per the git/GitLab rules in `CLAUDE.md` and run-pipeline **§9**.
 
@@ -114,10 +114,10 @@ flowchart TD
     MA(["/run main session<br/>Orchestrator hub"])
 
     subgraph RO["Readonly specialists — only the orchestrator schedules Task(...)"]
-        PT[pre-plan-triage]
-        DS["Domain specialists: system-design · database ·<br/>frontend · security · testing-observability"]
+        PT["flow-discovery<br/>(one per repo in scope)"]
+        DS["pre-plan-reviewer (gate)"]
         RP["repro-specialist (bug: always; else agent's judgment)"]
-        W2["Optional, gated: Task(mcp-jira) · Task(mcp-confluence) · Task(mcp-glean)"]
+        W2["Optional, registry-driven: Task(mcp-issues) · Task(mcp-docs)"]
         CE[codebase-explorer]
         SV[spec-validator]
         SS[security-scanner]
@@ -131,7 +131,7 @@ flowchart TD
 
     subgraph LP["Least-privilege implementers — sliced prompts"]
         FE["Task(prd) · Task(spectech) · Task(tasks)"]
-        IMPL["Task(dev|sre|data)<br/>one phase · one domain · WORKTREE_PATHS"]
+        IMPL["Task(dev|sre|data)<br/>one phase · one domain · checkout"]
         QA[Task(qa) · Task(summary) · Task(scrum) gates]
     end
 
@@ -158,9 +158,9 @@ flowchart TD
 
 ## Pipeline state machine (`/run`)
 
-**§1** repo/branch awareness (read-only; soft "switch for analysis or stay?" prompt — **not** a hard gate) → **§2** `pipeline-init.sh` → **Pre-plan** (domain specialists + repro, always; optional Jira/Confluence/Glean only if registered + signaled) → **§3–4** `Task(prd)` → `Task(spectech)` → `Task(tasks)`, then `plan-reviewer` (folder mode) ↔ `Task(scrum)` self-heal loop → **§5 pre-check** (hard branch gate: protected branch? stop — abort / stay / create + approve a name; default **no worktree**, plain checkout) → **§5** per-phase implementation (`Task(dev|sre|data)`) → **§6** implementation review (`*-reviewer` + `security-scanner` → `Task(scrum)`; repeat per phase or on REWORK) → **§7.0** QA prep (`spec-validator` + `security-scanner`) → **§7** `Task(qa)` → **§7.1** final `Task(scrum)` → **§8** `Task(summary)` → **§9** `pipeline-finish.sh` (commit / push / MR prompts).
+**§1** repo/branch awareness (read-only; records the branch — **not** a hard gate) → **§2** `pipeline-init.sh` → **Pre-plan** (sync clean scope repos onto their default branch, related-branch search, `flow-discovery` + repro; optional docs/issues servers only if registered) → `pre-plan-reviewer` gate → **§3–4** `Task(prd)` → `Task(spectech)` → `Task(tasks)`, then `plan-reviewer` (folder mode) ↔ `Task(scrum)` self-heal loop → **§5 pre-check** (hard branch gate: protected branch? stop — abort / stay / create + approve a name; **checkout only, never a worktree**) → **§5** per-phase implementation (`Task(dev|sre|data)`) → **§6** implementation review (`*-reviewer` + `security-scanner` → `Task(scrum)`; repeat per phase or on REWORK) → **§7.0** QA prep (`spec-validator` + `security-scanner`) → **§7** `Task(qa)` → **§7.1** final `Task(scrum)` → **§8** `Task(summary)` → **§9** `pipeline-finish.sh` (commit / push / MR prompts).
 
-**Why the branch gate sits at §5, not §1:** `/prd` → `/spectech` → `/tasks` only write the ticket folder (`docs/specs/<ticket>/…`, in the workspace root — not a child/target repo, so `subagent-gate` doesn't apply) — there's no risk in drafting the spec while the working repo is on its protected/default branch, and that's often the *correct* branch to analyze from. The first actual write to a child/target repo is §5, so that's where the hard gate (and branch-name approval) belongs. Worktrees are **opt-in only** — the default is a single checkout on whichever branch the §5 gate resolves.
+**Why the branch gate sits at §5, not §1:** `/prd` → `/spectech` → `/tasks` only write the ticket folder (`docs/specs/<ticket>/…`, in the workspace root — not a child/target repo, so `subagent-gate` doesn't apply) — there's no risk in drafting the spec while the working repo is on its protected/default branch, and that's often the *correct* branch to analyze from. The first actual write to a child/target repo is §5, so that's where the hard gate (and branch-name approval) belongs. Branch changes are a normal checkout. A git worktree is never created.
 
 | Kind | Meaning |
 |---|---|
@@ -172,10 +172,9 @@ stateDiagram-v2
     [*] --> RepoAwareness : user invokes /run
     RepoAwareness --> PipelineInit : §1 complete (informational only)
     note right of RepoAwareness
-        Read-only branch detection +
-        soft prompt: not on the protected
-        branch? switch for analysis, or
-        stay. No hard gate yet (skill §1)
+        Read-only branch detection.
+        Sync of scope repos happens in
+        pre-plan. No hard gate yet (skill §1)
     end note
 
     PipelineInit --> PreTriage : §2 Init OK
@@ -184,22 +183,23 @@ stateDiagram-v2
         session snapshot, memory read
     end note
 
-    PreTriage --> DomainWave : Task(pre-plan-triage)
-    DomainWave --> EnterpriseWave : domain specialists + repro (parallel)
+    PreTriage --> DomainWave : routing (main session) + optional issue capture
+    DomainWave --> EnterpriseWave : merged-brief.md
     note right of DomainWave
-        Pre-plan (domain specialists +
-        optional MCP) — always: system-design,
-        database, frontend, security,
-        testing-observability (as relevant),
-        repro-specialist (bug: always)
+        Pre-plan grounding — parallel:
+        flow-discovery (where it lives, flow today,
+        coupling, twin/analog flows, convention,
+        risks, documentation, questions),
+        repro-specialist (bug: always);
+        then mcp-docs for documents it found
     end note
 
-    EnterpriseWave --> PrdSpectechTasks : merged-brief → §3
+    EnterpriseWave --> PrdSpectechTasks : pre-plan-reviewer PROCEED → §3
     note right of EnterpriseWave
-        Jira/Confluence/Glean — ONLY if
+        Docs/issues servers — ONLY if
         registered in docs/workspace-tools.md
-        (via /setup-workspace) AND signaled
-        by the ticket. Empty is the default.
+        (via /setup-workspace) with that
+        Capability. Empty is the default.
     end note
 
     PrdSpectechTasks --> BranchGate : §4 plan-reviewer pass, scrum PROCEED
@@ -214,8 +214,8 @@ stateDiagram-v2
         §5 pre-check — hard gate, once per run:
         protected branch? stop — abort / stay
         on current / create + approve a new
-        name. Default: no worktree, plain
-        checkout (skill §5 Pre-check)
+        name. Checkout only, never a
+        worktree (skill §5 Pre-check)
     end note
 
     PhaseExec --> PhaseReview : §5 batch complete
@@ -374,14 +374,14 @@ Orchestration and `Task(do)` call **allowlisted** scripts only — not raw arbit
 | `/qa` | QA and security lead — cross-domain review report; blocks on Critical/High. | `qa` |
 | `/scrum` | PO / SM / PM gate — PROCEED / REWORK / ASK_USER / ESCALATE at every gate. | `scrum` (read-only) |
 | `/summary` | Post-pipeline handoff narrative — `summary.md`. | `summary` |
-| `/kb` | Optional, persistent cross-ticket knowledge-base builder (complements the per-ticket pre-plan domain specialists). | `kb` |
+| `/kb` | Optional, persistent cross-ticket knowledge-base builder (complements the per-ticket pre-plan `flow-discovery`). | `kb` |
 | `/fix` | **Escape hatch** — debugger for a target dir + symptom, outside the full pipeline. | `fix` |
 | `/do` | **Escape hatch** — ad-hoc operator; mechanical work via the Zero-Trust script API. | `do` |
 | `/clone` | Utility — register a child repo in the multi-repo inventory. | — (thin command) |
 | `/rebase` | Utility — multi-repo git-sync with safety backup branch. | — (thin command) |
 | `/kb-refresh`, `/kb-concentrator` | Utilities — incremental / cross-repo knowledge-base refresh. | — (thin commands) |
 | `/setup-workspace` | Utility — MCP tool registry probe + `docs/workspace-tools.md`. | — (main loop + skill) |
-| *Readonly specialists* | `codebase-explorer`, `spec-validator`, `security-scanner`, `plan-reviewer`, `*-reviewer`, `pre-plan-triage`, `mcp-*` — scheduled **only** by the `/run` main session; personas never nest `Task` on these. | — |
+| *Readonly specialists* | `codebase-explorer`, `spec-validator`, `security-scanner`, `plan-reviewer`, `*-reviewer`, `flow-discovery`, `pre-plan-reviewer`, `mcp-*` — scheduled **only** by the `/run` main session; personas never nest `Task` on these. | — |
 
 Utilities (`/clone`, `/rebase`, `/kb-refresh`, `/kb-concentrator`, `/setup-workspace`) share the workspace but are **not** steps of `/run`.
 
@@ -389,7 +389,7 @@ Utilities (`/clone`, `/rebase`, `/kb-refresh`, `/kb-concentrator`, `/setup-works
 
 ## Pipeline flags
 
-[run-pipeline skill](agentic/skills/run-pipeline/SKILL.md) defines the branch gate (hard consent at §5, right before implementation — not at session start), the opt-in-only worktree, and every flag below.
+[run-pipeline skill](agentic/skills/run-pipeline/SKILL.md) defines the branch gate (hard consent at §5, right before implementation — not at session start), checkout with no worktree, and every flag below.
 
 | Flag | Purpose |
 |---|---|
@@ -440,7 +440,7 @@ Local-only; aggregates `docs/audit.log` and optional `docs/usage-events.tsv`. No
 
 - **Claude Code:** project-level `.mcp.json` is the shared, optional baseline (teams add/remove entries; empty by default — MCP is never required for the core flow).
 - **Cursor:** personal `~/.cursor/mcp.json` (or project `.cursor/mcp.json`) — see [cursor-mcp](docs/reference/cursor-mcp.md). GitLab MCP is typically stdio `@zereight/mcp-gitlab` — see [gitlab-cursor-workflow](docs/reference/gitlab-cursor-workflow.md).
-- Enterprise MCP access (GitLab, Jira, Confluence, Glean) is **mediated** through the readonly `mcp-*` specialist subagents, scheduled only by the `/run` main session. Persona subagents never call enterprise MCP tools directly — they escalate with `REQUEST_MAIN: <specialist> <query>`. Jira/Confluence/Glean are **optional, opt-in** pre-plan sources — register them via `/setup-workspace`; the default, always-available pre-plan grounding comes from the local domain specialists instead (no MCP required).
+- Enterprise MCP access is **mediated** through the readonly `mcp-*` specialist subagents, scheduled only by the `/run` main session. Persona subagents never call enterprise MCP tools directly — they escalate with `REQUEST_MAIN: <Docs|Issues|GitLab> <query>`. `mcp-docs` and `mcp-issues` are **vendor-neutral**: they use any server `/setup-workspace` classified as `Capability: docs` (a wiki, a notes app, a cloud drive, an enterprise search index) or `Capability: issues` (any issue tracker). They are optional; the default, always-available pre-plan grounding comes from the local `flow-discovery` agent (no MCP required).
 - Other integrations: [glean-cursor-workflow](docs/reference/glean-cursor-workflow.md).
 
 ---
@@ -484,7 +484,7 @@ default. See [model-catalog](docs/model-catalog.md).
 
 1. Pass a **ticket-folder path** or **Jira key** to `/run` (or a target directory to `/fix` / `/do`).
 2. **Ticket folder first** for planned work — `/prd` → `/spectech` → `/tasks` before implementation, except `/fix` / `/do`.
-3. Analysis (`/prd` → `/spectech` → `/tasks`) is fine on the protected branch — it only writes the ticket folder. Before implementation (§5), use a **feature branch**; protected branches require explicit branch-name approval at that point, and the default is a plain checkout (no worktree) unless you ask for isolation.
+3. Analysis (`/prd` → `/spectech` → `/tasks`) is fine on the protected branch — it only writes the ticket folder. Pre-plan checks a clean child repo out onto its default branch first. Before implementation (§5), use a **feature branch** with a normal checkout; protected branches require explicit branch-name approval. A git worktree is never used.
 4. **MCP is optional** — every persona works with local tools only.
 5. **Amend the ticket folder** when scope grows — re-run `/prd` (or `/spectech`/`/tasks`) over the existing folder with "changes," rather than starting a new one.
 6. Prefer **linked skills and reference docs** over duplicating procedure here.

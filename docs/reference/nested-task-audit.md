@@ -3,6 +3,7 @@
 **Spec:** `docs/specs/2026-04-10-road-36-nested-task-subagent-audit-spec.md`  
 **Scope:** Phase 1 — inventory and classification. Phase 2 — **remediation plan** (recommended wording; **no** agent-file edits here — Phase 3).  
 **Scan date:** 2026-04-10  
+**Status:** historical snapshot. Several agents named below (`pre-plan-triage`, `mcp-arc`, `mcp-glean`, `mcp-jira`, `mcp-confluence`, `plan`) have since been removed or replaced (pre-plan now uses `flow-discovery`, `pre-plan-reviewer`, and the registry-driven `mcp-docs` / `mcp-issues`). The flat-orchestration conclusions still hold.  
 **Remediation plan added:** 2026-04-10  
 
 ## Method

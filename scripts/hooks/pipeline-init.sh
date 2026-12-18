@@ -121,8 +121,8 @@ section "session-memory-lines: $LINE_COUNT"
 printf '%s\n' "$READ_OUT" | tail -n 80 || true
 
 section "=== knowledge-sources ==="
-# Generic pre-plan grounding comes from the domain specialists (system-design-specialist,
-# etc.); /kb's local knowledge/<dir>/ tree is the only fallback this check considers.
+# Generic pre-plan grounding comes from the flow-discovery agent;
+# /kb's local knowledge/<dir>/ tree is the only fallback this check considers.
 KB_HIT=0
 # Bash 3.2 + set -u: "${TARGETS[@]}" is "unbound" when the array is empty — guard the loop.
 if [ "${#TARGETS[@]}" -gt 0 ]; then
@@ -141,7 +141,7 @@ elif [ "$KB_HIT" -eq 0 ]; then
 fi
 
 if [ "${#TARGETS[@]}" -gt 0 ] && [ "$KB_HIT" -eq 0 ]; then
-  WARN_MSG="KNOWLEDGE_SOURCES: no knowledge/<dir>/_index.md for checked targets — run /kb to build one, or rely on pre-plan domain specialists for per-ticket grounding instead."
+  WARN_MSG="KNOWLEDGE_SOURCES: no knowledge/<dir>/_index.md for checked targets — run /kb to build one, or rely on pre-plan flow-discovery for per-ticket grounding instead."
   "$SM" --ticket "$TICKET" write "$WARN_MSG" || exit 1
   section "session-memory-write: KNOWLEDGE_SOURCES (warning line appended)"
 elif [ "${#TARGETS[@]}" -eq 0 ]; then

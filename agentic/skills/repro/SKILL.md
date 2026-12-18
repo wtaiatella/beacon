@@ -8,9 +8,9 @@ description: "Shared reproduce-the-symptom procedure for bug/issue work. Used by
 ## When to use
 
 - `/fix`, step **2. Reproduce** of its reproduce → isolate → fix → verify workflow.
-- `repro-specialist` (pre-plan wave, bug/issue tickets) — same procedure, earlier in the pipeline,
-  feeding `/prd` with empirical evidence instead of (or alongside) the domain specialists'
-  reasoning-only hypotheses.
+- `repro-specialist` during pre-plan, **after** `flow-discovery` pass 1 and **before** pass 2.
+  Use the conditions pass 1 wrote. Do not trace the cause; pass 2 does that from the status you
+  return.
 
 Both callers follow the **same** steps below so there is one implementation of "how do we safely
 try to reproduce this," not two.
@@ -36,9 +36,14 @@ If the repo doesn't document a way to run or test the affected surface, **say so
      README "Running locally" section) — only if a test-level repro isn't possible and the
      documented command is safe to run locally (no production targets, no destructive flags).
    - If **none** of the above exist for the affected surface: stop here. Report "no documented
-     way to reproduce this locally" as a finding — that absence is itself useful signal (often
-     points at a missing test/observability gap worth flagging to `testing-observability`
-     grounding or `/spectech`).
+     way to reproduce this locally" as a finding — that absence is itself useful signal (a missing
+     test or run entry the later stages need to see).
+
+When the caller supplies conditions (pre-plan pass 1), start from those. Vary one factor only
+when the symptom does not appear, and record what matched the ticket and what did not. A nearby
+case that does not show the symptom is the control: run it when a documented command makes that
+cheap, otherwise write `Control: not attempted`. Do not replace the reported case with a similar
+one and call the original confirmed.
 
 2. **Write the smallest reproduction** that exercises the reported symptom:
    - If extending an existing test file, add **one** minimal case (or minimal fixture) that
@@ -53,9 +58,10 @@ If the repo doesn't document a way to run or test the affected surface, **say so
    - What was expected vs. what actually happened.
 
 4. **Report evidence, never a fix:**
-   - State the reproduction command, the captured failure, and what it rules in/out as root
-     cause — but stop short of proposing the code change that would fix it. That's `/spectech`'s
-     job (or `/fix`'s own later "Propose" step when called standalone).
+   - State the reproduction command, the captured failure, and which conditions the symptom
+     depended on. Stop short of naming a cause or proposing the code change. Under pre-plan,
+     `flow-discovery` pass 2 traces the cause from this status. Under `/fix`, the later Propose
+     step does.
 
 5. **If reproduction fails to trigger the symptom** (the "repro" doesn't actually fail): say so
    explicitly — do not force a conclusion. Report what was tried and what didn't reproduce; that
@@ -73,8 +79,11 @@ in that case, keep it and say so explicitly rather than silently leaving scratch
 ## Repro
 
 - **Command:** <exact command run>
-- **Result:** reproduced | did not reproduce | no documented way to attempt this
+- **Result:** confirmed | confirmed under other conditions | observed in records only | not reproduced | not attempted | no documented way to attempt this
+- **Conditions matched:** <what was aligned with the ticket>
+- **Conditions not controlled:** <what was not>
 - **Evidence:** <verbatim error/stack trace, or "n/a">
-- **Expected vs. actual:** <one line>
+- **Expected vs. actual:** <one line; under pre-plan, "expected" is the pass-1 oracle and its provenance>
+- **Control:** <nearby case that did not show the symptom> | not attempted
 - **Notes:** <e.g. "no test harness covers this area — observability gap">
 ```
