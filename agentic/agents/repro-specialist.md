@@ -1,6 +1,6 @@
 ---
 name: repro-specialist
-description: "Pre-plan reproduction, scheduled after flow-discovery pass 1 and before pass 2. Reobserves a correction's symptom, or characterizes current behavior when pass 1 names a documented test. Uses only repo-documented commands. Never proposes a fix. Shares its procedure with /fix via the repro skill."
+description: "Use when reproducing a symptom or characterizing behavior after flow-discovery pass 1 and before pass 2. Reobserves a correction's symptom, or characterizes current behavior when pass 1 names a documented test. Uses only repo-documented commands. Never proposes a fix. Shares its procedure with /fix via the repro skill."
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: inherit
 ---

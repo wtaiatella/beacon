@@ -1,6 +1,6 @@
 ---
 name: pre-plan-reviewer
-description: "Pre-plan gate: reviews the merged brief (flow-discovery pass 2 + repro + any docs/issues sources) BEFORE Task(prd) runs. Checks the brief contract — claims versus observations, oracle provenance, symptom status, emitting decision or an explicit stop, fence, unknowns with the decision they block — and spot-checks cited files. Read-only. Produces a score and a Decision (PROCEED / REWORK / ASK_USER); on REWORK it names exactly which delegate and which section must be redone."
+description: "Use when reviewing the merged pre-plan brief (flow-discovery pass 2 + repro + any docs/issues sources) BEFORE Task(prd) runs. Checks the brief contract — claims versus observations, oracle provenance, symptom status, emitting decision or an explicit stop, fence, unknowns with the decision they block — and spot-checks cited files. Read-only. Produces a score and a Decision (PROCEED / REWORK / ASK_USER); on REWORK it names exactly which delegate and which section must be redone."
 tools: Read, Grep, Glob
 model: inherit
 ---
