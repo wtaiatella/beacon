@@ -234,13 +234,16 @@ def emit_file_block(
 def resolve_transcript_root(
     workspace: Path,
     session_id: str,
-    home: Path,
+    home: Path | None,
     override: Path | None,
 ) -> tuple[Path | None, str | None, str]:
     """
     Returns (transcript_root_path, error_message, kind).
     kind: "" ok, "fatal" invalid paths/validation, "soft" missing file/anchors/dir for strict mode.
     """
+    if override is None and (home is None or not home.is_dir()):
+        return None, "invalid or missing HOME; set --home", "fatal"
+
     paths = session_paths_under_repo(workspace, session_id)
     if paths is None:
         return None, "session paths resolve outside docs/sessions (rejected)", "fatal"
@@ -267,6 +270,7 @@ def resolve_transcript_root(
     if not ok_ph:
         return None, f"invalid PROJECT_HASH: {ph_err}", "fatal"
 
+    assert home is not None  # Validated above for default transcript lookup.
     root = transcript_root_default(home, project_hash)
     return root, None, ""
 
@@ -397,12 +401,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"query-transcript: invalid session id: {sid_err}", file=sys.stderr)
         return 1
 
-    home = args.home or Path(os.environ.get("HOME", ""))
-    if transcript_override is None:
-        if not home or not home.is_dir():
-            print("query-transcript: invalid or missing HOME; set --home", file=sys.stderr)
-            return 1
-
+    env_home = os.environ.get("HOME")
+    home = args.home or (Path(env_home) if env_home else None)
     root, err, kind = resolve_transcript_root(workspace, session_id, home, transcript_override)
     if err:
         print(f"query-transcript: {err}", file=sys.stderr)
