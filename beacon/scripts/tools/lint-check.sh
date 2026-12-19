@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# Auto-detect linter in a target directory and run checks.
+# After changing to TARGET:
+#   1) scans beacon/agents/*.md for MCP toolbox leakage (see check_no_mcp_in_non_specialists).
+# Then runs language linters: eslint, ruff, flake8, golangci-lint, cargo clippy.
+#
+# Simulating failures locally (integration tests under beacon/tests/):
+#   - Clean tree at repo root must pass: ./beacon/tests/test-lint-check-repo-root.sh
+#   - Subagent shell patterns (isolated tmp): ./beacon/tests/test-lint-check-subagent-shell-patterns.sh
+#   - Root session symlink guard (ROAD-53; only when TARGET is the git repo root):
+#       ln -sfn "$(pwd)/docs/sessions" ./_lint-symlink-violation-test
+#       ./beacon/scripts/tools/lint-check.sh .   # expect non-zero
+#       rm -f ./_lint-symlink-violation-test
+#     (Use a name not in .gitignore if you need the symlink to exist on disk for the probe;
+#      remove before commit.)
+#
+# MCP guard (check_no_mcp_in_non_specialists):
+# Only these agent files may mention the patterns below (implementation-tier and most personas must
+# route enterprise context via REQUEST_MAIN / orchestrator Task(mcp-*), not direct tool marketing):
+#   - mcp-*.md, plan.md
+# Forbidden in all other beacon/agents/*.md (case-insensitive where noted):
+#   - "Optional MCP" — optional-toolbox bullets that invite direct MCP use from non-specialists.
+#   - "call_mcp_tool" — Cursor MCP tool invocation hook name.
+#   - "MCP server" / "MCP servers" — generic MCP server product phrasing (orchestration prose may use
+#     Task(mcp-*) or specialist names; those are not matched here).
+#
+# Subagent shell / rogue-instruction guard (ROAD-55; beacon/scripts/tools/lint-subagent-prompt-patterns.py):
+# Scans beacon/agents/*.md and beacon/skills/**/*.md only (not beacon/adapters/cursor/rules/ or beacon/scripts/tools/).
+# Fails on forbidden substrings outside markdown fences when the line is not exempt:
+#   - python3 -c, git mv, git commit, awk '{
+# Exemptions (see script docstring and CONTRIBUTING.md): fenced ``` blocks; lines with
+# <!-- lint:allow-subagent-shell -->; first-party script paths (pipeline-finish, pipeline-commit,
+# git-inspect.sh, query-transcript.py, audit-session-trace); or clear prohibition/negation prose.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+usage() {
+  echo "Usage: $(basename "$0") <target-directory>"
+  echo "  Auto-detects a linter in the directory and runs checks."
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" || $# -eq 0 ]]; then
+  usage
+  exit 0
+fi
+
+TARGET="$1"
+if [[ ! -d "$TARGET" ]]; then
+  echo "Error: not a directory: $TARGET" >&2
+  exit 1
+fi
+cd "$TARGET"
+
+# Repository-root symlinks must not point into docs/sessions/ (ROAD-53 workspace cleanliness).
+check_no_root_session_symlinks() {
+  local toplevel here sessions_abs resolved offenders="" link
+  if ! command -v git >/dev/null 2>&1; then
+    return 0
+  fi
+  if ! toplevel=$(git rev-parse --show-toplevel 2>/dev/null); then
+    return 0
+  fi
+  here=$(pwd -P)
+  if [[ "$here" != "$(cd "$toplevel" && pwd -P)" ]]; then
+    return 0
+  fi
+  export LINT_REPO_ROOT="$here"
+  sessions_abs=$(python3 -c 'import os; print(os.path.realpath(os.path.join(os.environ["LINT_REPO_ROOT"], "docs", "sessions")))' 2>/dev/null) || {
+    unset LINT_REPO_ROOT
+    return 0
+  }
+  unset LINT_REPO_ROOT
+  while IFS= read -r link; do
+    [[ -z "$link" ]] && continue
+    export LINT_SYMLINK_CHECK_PATH="$link"
+    resolved=$(python3 -c 'import os; print(os.path.realpath(os.environ["LINT_SYMLINK_CHECK_PATH"]))' 2>/dev/null) || {
+      unset LINT_SYMLINK_CHECK_PATH
+      continue
+    }
+    unset LINT_SYMLINK_CHECK_PATH
+    if [[ "$resolved" == "$sessions_abs"/* ]] || [[ "$resolved" == "$sessions_abs" ]]; then
+      offenders+="  $link -> $resolved"$'\n'
+    fi
+  done < <(find . -maxdepth 1 -type l 2>/dev/null)
+  if [[ -n "$offenders" ]]; then
+    echo "Error: Repository root must not contain symlinks whose target resolves under docs/sessions/ (ROAD-53). Offenders:" >&2
+    printf '%s' "$offenders" >&2
+    return 1
+  fi
+  return 0
+}
+
+check_no_mcp_in_non_specialists() {
+  local agents_dir="beacon/agents"
+  if [[ ! -d "$agents_dir" ]]; then
+    return 0
+  fi
+  local f base found=0 output rc
+  shopt -s nullglob
+  for f in "$agents_dir"/*.md; do
+    base=$(basename "$f")
+    if [[ "$base" == plan.md || "$base" =~ ^mcp- ]]; then
+      continue
+    fi
+    set +e
+    output=$(grep -nEi 'Optional MCP|call_mcp_tool|MCP servers?' "$f" 2>/dev/null)
+    rc=$?
+    set -e
+    if [[ $rc -eq 2 ]]; then
+      echo "Error: MCP scan failed for $f (grep error)." >&2
+      return 1
+    fi
+    if [[ $rc -eq 0 && -n "$output" ]]; then
+      printf '%s\n' "$output"
+      found=1
+    fi
+  done
+  shopt -u nullglob
+  if [[ $found -ne 0 ]]; then
+    echo "Error: Disallowed MCP toolbox patterns in beacon/agents/*.md (only mcp-*.md and plan.md may contain them). See script header in beacon/scripts/tools/lint-check.sh and CONTRIBUTING.md." >&2
+    return 1
+  fi
+  return 0
+}
+
+check_no_root_session_symlinks || exit 1
+check_no_mcp_in_non_specialists
+
+# ROAD-55: no instructional inline shell one-liners in permanent agent/skill prompts.
+if [[ -d "beacon/agents" || -d "beacon/skills" ]]; then
+  python3 "$SCRIPT_DIR/lint-subagent-prompt-patterns.py" "$(pwd)" || exit 1
+fi
+
+has_eslint_config() {
+  compgen -G '.eslintrc*' >/dev/null 2>&1 || compgen -G 'eslint.config.*' >/dev/null 2>&1
+}
+
+pyproject_has_ruff() {
+  [[ -f pyproject.toml ]] && grep -qE '^\[tool\.ruff\]' pyproject.toml 2>/dev/null
+}
+
+pyproject_has_flake8() {
+  [[ -f pyproject.toml ]] && grep -qE '^\[tool\.flake8\]' pyproject.toml 2>/dev/null
+}
+
+if has_eslint_config; then
+  npx eslint .
+elif pyproject_has_ruff; then
+  ruff check .
+elif pyproject_has_flake8; then
+  flake8
+elif [[ -f .golangci.yml ]] || [[ -f .golangci.yaml ]]; then
+  golangci-lint run
+elif [[ -f Cargo.toml ]]; then
+  cargo clippy -- -D warnings 2>/dev/null || cargo clippy
+else
+  echo "Warning: No linter detected in $TARGET" >&2
+  exit 0
+fi

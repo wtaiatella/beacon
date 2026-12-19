@@ -1,5 +1,7 @@
 # Agentic Workspace
 
+[Migration and recovery](beacon/docs/migration.md) · [Documentation](beacon/docs/README.md)
+
 ## Vision and value
 
 The **Agentic Workspace** is a command center for teams that want **spec-aligned delivery** without the failure modes of ad-hoc multi-agent sprawl: runaway context, duplicated work, and nobody sure what shipped. You get a **repeatable pipeline** — PRD → technical spec → tasks → implement → review → QA → summary — with human gates, reviewer scores, and bounded session outputs so work stays **traceable, reviewable, and economical on tokens**.
@@ -11,7 +13,7 @@ Two ideas sit on top of each other:
 
 **Flat orchestration** and **least-privilege slices** exist so the system does not recreate the **infinite delegation loops** common in unconstrained multi-agent setups — where one agent spawns another, which spawns another, until context explodes and accountability vanishes. **Only** the `/run` **main session** schedules `Task(prd|spectech|tasks|dev|sre|data|qa|...)`, readonly specialists, and gates; **personas do not nest `Task` on other personas** (flat orchestration — a hard property of the Claude Code / Cursor agent runtime, not just a convention here). Implementers receive **least-privilege** work: **one phase**, **one domain** (e.g. `dev` vs `sre`), on the repo checkout (never a git worktree) — not full merged MCP dumps or whole-session transcripts. Readonly specialists write **bounded** artifacts under `<ticket-folder>/_run/`. That structure keeps delegation **finite**, prompts **scoped**, and handoffs **explicit**.
 
-**In one line:** `/run <ticket-folder | JIRA-KEY>` loads **[run-pipeline](agentic/skills/run-pipeline/SKILL.md)**: `/prd` → `/spectech` → `/tasks` → implement → review → QA → summary, with gates and least-privilege artifacts under `<ticket-folder>/_run/`.
+**In one line:** `/run <ticket-folder | JIRA-KEY>` loads **[run-pipeline](beacon/skills/run-pipeline/SKILL.md)**: `/prd` → `/spectech` → `/tasks` → implement → review → QA → summary, with gates and least-privilege artifacts under `<ticket-folder>/_run/`.
 
 ---
 
@@ -45,39 +47,39 @@ Two ideas sit on top of each other:
 
 The workspace is a **spec-driven pipeline**: personas (`/prd`, `/spectech`, `/tasks`, `/dev`, `/sre`, `/data`, `/qa`, `/scrum`, `/summary`, …) and **readonly specialists** (explorers, validators, MCP helpers) coordinated by the **main agent** on `/run`. Escape hatches: `/fix`, `/do` for bugs and ad-hoc ops outside the main pipeline.
 
-Procedure: [run-pipeline skill](agentic/skills/run-pipeline/SKILL.md) · [human-oriented reference](docs/run-pipeline-reference.md) (being refreshed to match the skill — the skill is authoritative) · [CLAUDE.md](CLAUDE.md) (Claude Code) · [00-workspace-router.mdc](.cursor/rules/00-workspace-router.mdc) (Cursor).
+Procedure: [run-pipeline skill](beacon/skills/run-pipeline/SKILL.md) · [human-oriented reference](beacon/docs/run-pipeline-reference.md) (being refreshed to match the skill — the skill is authoritative) · [CLAUDE.md](beacon/adapters/claude/CLAUDE.md) (Claude Code) · [00-workspace-router.mdc](beacon/adapters/cursor/rules/00-workspace-router.mdc) (Cursor).
 
 ---
 
 ## Framework source and IDE runtimes
 
-The SDD framework (agents, skills, commands, hooks) has **one canonical source**: `agentic/`. It is **installed** into whichever IDE runtime(s) you use — nothing under `.claude/` or `.cursor/` that came from `agentic/` should be hand-edited; edit the source and reinstall.
+The SDD framework (agents, skills, commands, hooks) has **one canonical source**: `beacon/`. It is **installed** into whichever IDE runtime(s) you use — nothing under `.claude/` or `.cursor/` that came from `beacon/` should be hand-edited; edit the source and reinstall.
 
 ```bash
-scripts/setup-agentic.sh claude       # → user-level Claude plugin `beacon-sdd` (/beacon-sdd:<name>) + root CLAUDE.md
-scripts/setup-agentic.sh cursor       # → .cursor/{agents,hooks,hooks.json,rules,skills}
-scripts/setup-agentic.sh antigravity  # → user-level Antigravity plugin `beacon-sdd` (~/.gemini/config/plugins/beacon-sdd)
-scripts/setup-agentic.sh all          # claude + cursor + antigravity
+beacon/scripts/setup-agentic.sh claude       # → user-level Claude plugin `beacon-sdd` (/beacon-sdd:<name>) + root CLAUDE.md
+beacon/scripts/setup-agentic.sh cursor       # → .cursor/{agents,hooks,hooks.json,rules,skills}
+beacon/scripts/setup-agentic.sh antigravity  # → user-level Antigravity plugin `beacon-sdd` (~/.gemini/config/plugins/beacon-sdd)
+beacon/scripts/setup-agentic.sh all          # claude + cursor + antigravity
 ```
 
 | Layer | Canonical source | Claude Code | Cursor | Google Antigravity |
 |---|---|---|---|---|
-| Personas / subagents | `agentic/agents/` | `beacon-sdd` plugin subagents (Task tool) | `.cursor/agents/beacon/` | `beacon-sdd` plugin agents |
-| Commands | `agentic/commands/` | `/beacon-sdd:<name>` slash commands | — (Cursor does not mirror commands as skills) | `beacon-sdd` plugin skills |
-| Skills | `agentic/skills/` | `beacon-sdd` plugin skills | `.cursor/skills/beacon/` | `beacon-sdd` plugin skills |
-| Hooks | `agentic/hooks/` + `agentic/adapters/<ide>/hooks/` | `beacon-sdd` plugin `hooks/hooks.json` | `.cursor/hooks.json` + `.cursor/hooks/beacon/` | `beacon-sdd` plugin `hooks/hooks.json` |
-| **Shared SDD contract** | `agentic/AGENTS.md` | root `AGENTS.md` (generated; imported via `@AGENTS.md` in `CLAUDE.md`) | root `AGENTS.md` (generated; read natively) | root `AGENTS.md` (generated; read natively) |
-| Always-on identity (IDE-specific wiring only) | `agentic/adapters/claude/CLAUDE.md` | root `CLAUDE.md` (generated — do not edit) | — | — |
-| Always-on identity (IDE-specific wiring only) | `agentic/adapters/cursor/rules/00-workspace-router.mdc` | — | `.cursor/rules/00-workspace-router.mdc` (generated) | — |
-| Always-on identity (IDE-specific wiring only) | `agentic/adapters/antigravity/rules/beacon-router.md` | — | — | `beacon-sdd` plugin `rules/beacon-router.md` |
+| Personas / subagents | `beacon/agents/` | `beacon-sdd` plugin subagents (Task tool) | `.cursor/agents/beacon/` | `beacon-sdd` plugin agents |
+| Commands | `beacon/commands/` | `/beacon-sdd:<name>` slash commands | — (Cursor does not mirror commands as skills) | `beacon-sdd` plugin skills |
+| Skills | `beacon/skills/` | `beacon-sdd` plugin skills | `.cursor/skills/beacon/` | `beacon-sdd` plugin skills |
+| Hooks | `beacon/hooks/` + `beacon/adapters/<ide>/hooks/` | `beacon-sdd` plugin `hooks/hooks.json` | `.cursor/hooks.json` + `.cursor/hooks/beacon/` | `beacon-sdd` plugin `hooks/hooks.json` |
+| **Shared SDD contract** | `beacon/AGENTS.md` | root `AGENTS.md` (generated; imported via `@AGENTS.md` in `CLAUDE.md`) | root `AGENTS.md` (generated; read natively) | root `AGENTS.md` (generated; read natively) |
+| Always-on identity (IDE-specific wiring only) | `beacon/adapters/claude/CLAUDE.md` | root `CLAUDE.md` (generated — do not edit) | — | — |
+| Always-on identity (IDE-specific wiring only) | `beacon/adapters/cursor/rules/00-workspace-router.mdc` | — | `.cursor/rules/00-workspace-router.mdc` (generated) | — |
+| Always-on identity (IDE-specific wiring only) | `beacon/adapters/antigravity/rules/beacon-router.md` | — | — | `beacon-sdd` plugin `rules/beacon-router.md` |
 
-**`agentic/AGENTS.md`** is the single normative source for workspace identity, the ticket-folder
+**`beacon/AGENTS.md`** is the single normative source for workspace identity, the ticket-folder
 contract, personas, the `/run` pipeline, confidence scoring, multi-repo rules, and the error
 protocol — written once, read by all supported IDEs, so it can't drift between IDE-flavored copies of the same rules. `CLAUDE.md`, `00-workspace-router.mdc`, and `beacon-router.md` now hold **only**
 what genuinely differs per tool: exact invocation mechanics, model-selection tables, and hook
 event/matcher names.
 
-**Project skills, agents, and commands** live outside `agentic/`, wherever that project keeps them. Setup does not copy or symlink them. They are **never required** by the core SDD personas or the `/run` orchestrator. Full setup details: [agentic/docs/setup.md](agentic/docs/setup.md).
+**Project skills, agents, and commands** live outside `beacon/`, wherever that project keeps them. Setup does not copy or symlink them. They are **never required** by the core SDD personas or the `/run` orchestrator. Full setup details: [beacon/docs/setup.md](beacon/docs/setup.md).
 
 ---
 
@@ -97,7 +99,7 @@ docs/specs/{YYYY-MM-DD}-{slug}/                   # without a ticket key
 └── summary.md           # post-pipeline handoff narrative (/summary)
 ```
 
-`prd.md`, `spectech.md`, and `tasks.md` are **three separate, right-sized files — never merged into one `spec.md`**. There is **no `/plan` command and no single-file spec mode** in this repo; the required front end of `/run` is always `/prd` → `/spectech` → `/tasks`. `_state.json` + `_notes.md` is the **only** control-file pair — if a folder ever contains `context.json` too, that is a regression to report, not something to silently resolve. Full schema: see `agentic/AGENTS.md` — **Spec Format**.
+`prd.md`, `spectech.md`, and `tasks.md` are **three separate, right-sized files — never merged into one `spec.md`**. There is **no `/plan` command and no single-file spec mode** in this repo; the required front end of `/run` is always `/prd` → `/spectech` → `/tasks`. `_state.json` + `_notes.md` is the **only** control-file pair — if a folder ever contains `context.json` too, that is a regression to report, not something to silently resolve. Full schema: see `beacon/AGENTS.md` — **Spec Format**.
 
 ---
 
@@ -158,9 +160,9 @@ flowchart TD
 
 ## Pipeline state machine (`/run`)
 
-**§1** repo/branch awareness (read-only; records the branch — **not** a hard gate) → **§2** `pipeline-init.sh` → **Pre-plan** (sync clean scope repos onto their default branch, related-branch search, `flow-discovery` + repro; optional docs/issues servers only if registered) → `pre-plan-reviewer` gate → **§3–4** `Task(prd)` → `Task(spectech)` → `Task(tasks)`, then `plan-reviewer` (folder mode) ↔ `Task(scrum)` self-heal loop → **§5 pre-check** (hard branch gate: protected branch? stop — abort / stay / create + approve a name; **checkout only, never a worktree**) → **§5** per-phase implementation (`Task(dev|sre|data)`) → **§6** implementation review (`*-reviewer` + `security-scanner` → `Task(scrum)`; repeat per phase or on REWORK) → **§7.0** QA prep (`spec-validator` + `security-scanner`) → **§7** `Task(qa)` → **§7.1** final `Task(scrum)` → **§8** `Task(summary)` → **§9** `pipeline-finish.sh` (commit / push / MR prompts).
+**§1** repo/branch awareness (read-only; records the branch — **not** a hard gate) → **§2** `pipeline-init.sh` → **Pre-plan** (sync clean scope repos onto their default branch, related-branch search, `flow-discovery` + repro; optional docs/issues servers only if registered) → `pre-plan-reviewer` gate → **§3–4** `Task(prd)` → `Task(spectech)` → `Task(tasks)`, then `plan-reviewer` (folder mode) ↔ `Task(scrum)` self-heal loop → **§5 pre-check** (hard branch gate: protected branch? stop — abort / stay / create + approve a name; **checkout by default**) → **§5** per-phase implementation (`Task(dev|sre|data)`) → **§6** implementation review (`*-reviewer` + `security-scanner` → `Task(scrum)`; repeat per phase or on REWORK) → **§7.0** QA prep (`spec-validator` + `security-scanner`) → **§7** `Task(qa)` → **§7.1** final `Task(scrum)` → **§8** `Task(summary)` → **§9** `pipeline-finish.sh` (commit / push / MR prompts).
 
-**Why the branch gate sits at §5, not §1:** `/prd` → `/spectech` → `/tasks` only write the ticket folder (`docs/specs/<ticket>/…`, in the workspace root — not a child/target repo, so `subagent-gate` doesn't apply) — there's no risk in drafting the spec while the working repo is on its protected/default branch, and that's often the *correct* branch to analyze from. The first actual write to a child/target repo is §5, so that's where the hard gate (and branch-name approval) belongs. Branch changes are a normal checkout. A git worktree is never created.
+**Why the branch gate sits at §5, not §1:** `/prd` → `/spectech` → `/tasks` only write the ticket folder (`docs/specs/<ticket>/…`, in the workspace root — not a child/target repo, so `subagent-gate` doesn't apply) — there's no risk in drafting the spec while the working repo is on its protected/default branch, and that's often the *correct* branch to analyze from. The first actual write to a child/target repo is §5, so that's where the hard gate (and branch-name approval) belongs. Branch changes are a normal checkout. Resolve pending changes with the user first. A temporary worktree needs explicit authorization, a bounded task, an integration target and a cleanup point.
 
 | Kind | Meaning |
 |---|---|
@@ -179,7 +181,7 @@ stateDiagram-v2
 
     PipelineInit --> PreTriage : §2 Init OK
     note left of PipelineInit
-        scripts/hooks/pipeline-init.sh
+        beacon/scripts/pipeline/pipeline-init.sh
         session snapshot, memory read
     end note
 
@@ -214,8 +216,7 @@ stateDiagram-v2
         §5 pre-check — hard gate, once per run:
         protected branch? stop — abort / stay
         on current / create + approve a new
-        name. Checkout only, never a
-        worktree (skill §5 Pre-check)
+        name. Checkout by default (skill §5 Pre-check)
     end note
 
     PhaseExec --> PhaseReview : §5 batch complete
@@ -255,7 +256,7 @@ stateDiagram-v2
     Summary --> PipelineFinish : §8 Task(summary) done
     PipelineFinish --> [*] : PIPELINE: COMPLETE
     note left of PipelineFinish
-        §9: scripts/hooks/pipeline-finish.sh
+        §9: beacon/scripts/pipeline/pipeline-finish.sh
         commit / push / MR prompts
     end note
 ```
@@ -264,7 +265,7 @@ stateDiagram-v2
 
 ## Phase gates and shift-left security
 
-**§6** (per phase, after **§5**) runs `Task(*-reviewer)` and `Task(security-scanner)` in **parallel** — scanner scoped to `phase-impl-delta`, report at `artifacts/scanners/phase-<N>-security.md` — then `Task(scrum)` aggregates scores and security into one gate. **Critical/High findings force REWORK.** **§7.0** runs a separate **QA prep wave** (`Task(spec-validator)` + `Task(security-scanner)` → `artifacts/scanners/`) before `Task(qa)` (**§7**) and the final `Task(scrum)` (**§7.1**) — still **PROCEED / REWORK / ASK_USER / ESCALATE**. See the [run-pipeline skill](agentic/skills/run-pipeline/SKILL.md) **§6–§7.1**.
+**§6** (per phase, after **§5**) runs `Task(*-reviewer)` and `Task(security-scanner)` in **parallel** — scanner scoped to `phase-impl-delta`, report at `artifacts/scanners/phase-<N>-security.md` — then `Task(scrum)` aggregates scores and security into one gate. **Critical/High findings force REWORK.** **§7.0** runs a separate **QA prep wave** (`Task(spec-validator)` + `Task(security-scanner)` → `artifacts/scanners/`) before `Task(qa)` (**§7**) and the final `Task(scrum)` (**§7.1**) — still **PROCEED / REWORK / ASK_USER / ESCALATE**. See the [run-pipeline skill](beacon/skills/run-pipeline/SKILL.md) **§6–§7.1**.
 
 ```mermaid
 sequenceDiagram
@@ -302,7 +303,7 @@ sequenceDiagram
 
 ## Run directory anatomy
 
-The ticket folder is the run identity. Scratch lives at `<ticket-folder>/_run/` and is tracked with the ticket.
+The ticket folder is the run identity. Scratch lives at `<ticket-folder>/_run/` and stays local with the ticket.
 
 ```text
 docs/specs/<date>-<key>-<slug>/
@@ -333,15 +334,15 @@ docs/specs/<date>-<key>-<slug>/
 
 ```bash
 git clone <repo-url> && cd beacon
-scripts/setup-agentic.sh claude   # or: cursor | all
+beacon/scripts/setup-agentic.sh claude   # or: cursor | all
 ```
 
 - **Prerequisites:** Node.js ≥ 18, git, and the IDE(s) you use (Claude Code and/or Cursor).
-- **Target repos:** clone the app repo(s) you'll modify as subdirectories of the workspace root via `/clone` (each gets its own `.gitignore` entry — it's a separate git repo, never tracked as part of this workspace) — or use multi-root attach (`scripts/tools/attach-project.sh`) for a separate `PROJECTS_ROOT`.
+- **Target repos:** clone the app repo(s) you'll modify as subdirectories of the workspace root via `/clone` (each gets its own `.gitignore` entry — it's a separate git repo, never tracked as part of this workspace) — or use multi-root attach (`beacon/scripts/tools/attach-project.sh`) for a selected direct child.
 - **Optional MCP:** see [MCP configuration](#mcp-configuration) below.
-- Re-run `scripts/setup-agentic.sh <claude|cursor|all>` any time `agentic/` changes — generated trees are overwritten, never hand-edited.
+- Re-run `beacon/scripts/setup-agentic.sh <claude|cursor|all>` any time `beacon/` changes — generated trees are overwritten, never hand-edited.
 
-Full guide: [agentic/docs/setup.md](agentic/docs/setup.md).
+Full guide: [beacon/docs/setup.md](beacon/docs/setup.md).
 
 ---
 
@@ -351,12 +352,12 @@ Orchestration and `Task(do)` call **allowlisted** scripts only — not raw arbit
 
 | Safe entry | Path | Role |
 |---|---|---|
-| Pipeline init | `scripts/hooks/pipeline-init.sh` | Session wiring at `/run` init (§2). |
-| Pipeline commit | `scripts/hooks/pipeline-commit.sh` | Mid-pipeline commit when `_state.json.commit_policy` authorizes it. Never pushes. |
-| Pipeline finish | `scripts/hooks/pipeline-finish.sh` | Finish flow: commit, push/MR prompts, session trace audit (§9). |
-| Transcript query | `scripts/tools/query-transcript.py` | Read-only transcript slices for `Task(do)` — no hand-rolled JSONL parsing in chat. |
+| Pipeline init | `beacon/scripts/pipeline/pipeline-init.sh` | Session wiring at `/run` init (§2). |
+| Pipeline commit | `beacon/scripts/pipeline/pipeline-commit.sh` | Mid-pipeline commit when `_state.json.commit_policy` authorizes it. Never pushes. |
+| Pipeline finish | `beacon/scripts/pipeline/pipeline-finish.sh` | Finish flow: commit, push/MR prompts, session trace audit (§9). |
+| Transcript query | `beacon/scripts/tools/query-transcript.py` | Read-only transcript slices for `Task(do)` — no hand-rolled JSONL parsing in chat. |
 
-**Why raw shell and inline Python are banned for agents:** only these paths (and the repo's other vetted `scripts/` helpers) are maintained, testable, and lintable. If no script fits, the agent escalates (`QUESTION:`) rather than inventing inline code.
+**Why raw shell and inline Python are banned for agents:** only these paths (and the repo's other vetted `beacon/scripts/` helpers) are maintained, testable, and lintable. If no script fits, the agent escalates (`QUESTION:`) rather than inventing inline code.
 
 ---
 
@@ -364,7 +365,7 @@ Orchestration and `Task(do)` call **allowlisted** scripts only — not raw arbit
 
 | Command | Role | Subagent |
 |---|---|---|
-| `/run` | **Orchestrator** — main session follows [run-pipeline](agentic/skills/run-pipeline/SKILL.md); only this session schedules `Task(...)`. | — (main loop + skill) |
+| `/run` | **Orchestrator** — main session follows [run-pipeline](beacon/skills/run-pipeline/SKILL.md); only this session schedules `Task(...)`. | — (main loop + skill) |
 | `/prd` | Product requirements analyzer — `prd.md`. | `prd` |
 | `/spectech` | Technical spec designer — `spectech.md` (profile lean/standard/full). | `spectech` |
 | `/tasks` | Task breakdown specialist — `tasks.md`. | `tasks` |
@@ -389,7 +390,7 @@ Utilities (`/clone`, `/rebase`, `/kb-refresh`, `/kb-concentrator`, `/setup-works
 
 ## Pipeline flags
 
-[run-pipeline skill](agentic/skills/run-pipeline/SKILL.md) defines the branch gate (hard consent at §5, right before implementation — not at session start), checkout with no worktree, and every flag below.
+[run-pipeline skill](beacon/skills/run-pipeline/SKILL.md) defines the branch gate (hard consent at §5, right before implementation — not at session start), temporary isolation by consent, and every flag below.
 
 | Flag | Purpose |
 |---|---|
@@ -415,33 +416,33 @@ Reviewers emit 0–100% scores; `/scrum` decides with business judgment at every
 - **< 50%** → REWORK (automatic)
 - **Max loops hit** → ESCALATE
 
-`/scrum` may override the default threshold when business context warrants it (document the override). Details: [confidence-scoring skill](agentic/skills/confidence-scoring/SKILL.md).
+`/scrum` may override the default threshold when business context warrants it (document the override). Details: [confidence-scoring skill](beacon/skills/confidence-scoring/SKILL.md).
 
 ---
 
 ## Security and hooks
 
-Hooks **fail open** except the Cursor `subagent-gate` hook (no writes on protected branches in child repos — no override). `/sre` follows the [deploy-checklist skill](agentic/skills/deploy-checklist/SKILL.md) (5-tier CI/CD coverage: dev/qa/int/sbx/prd). See [cursor-hooks](docs/reference/cursor-hooks.md) and `CLAUDE.md` → **Hooks**.
+Hooks **fail open** except the Cursor `subagent-gate` hook (no writes on protected branches in child repos — no override). `/sre` follows the [deploy-checklist skill](beacon/skills/deploy-checklist/SKILL.md) (5-tier CI/CD coverage: dev/qa/int/sbx/prd). See [cursor-hooks](beacon/adapters/cursor/docs/hooks.md) and `CLAUDE.md` → **Hooks**.
 
 ---
 
 ## Session memory and metrics
 
 ```bash
-scripts/tools/session-memory.sh --ticket <ticket-folder> read
-scripts/tools/metrics.sh overview
+beacon/scripts/tools/session-memory.sh --ticket <ticket-folder> read
+beacon/scripts/tools/metrics.sh overview
 ```
 
-Local-only; aggregates `docs/audit.log` and optional `docs/usage-events.tsv`. Nothing leaves the machine.
+Local-only; aggregates `.beacon/audit.log` and optional `.beacon/usage-events.tsv`. Nothing leaves the machine.
 
 ---
 
 ## MCP configuration
 
 - **Claude Code:** project-level `.mcp.json` is the shared, optional baseline (teams add/remove entries; empty by default — MCP is never required for the core flow).
-- **Cursor:** personal `~/.cursor/mcp.json` (or project `.cursor/mcp.json`) — see [cursor-mcp](docs/reference/cursor-mcp.md). GitLab MCP is typically stdio `@zereight/mcp-gitlab` — see [gitlab-cursor-workflow](docs/reference/gitlab-cursor-workflow.md).
+- **Cursor:** personal `~/.cursor/mcp.json` (or project `.cursor/mcp.json`) — see [cursor-mcp](beacon/adapters/cursor/docs/mcp.md). GitLab MCP is typically stdio `@zereight/mcp-gitlab` — see [gitlab-cursor-workflow](beacon/adapters/cursor/docs/gitlab-cursor-workflow.md).
 - Enterprise MCP access is **mediated** through the readonly `mcp-*` specialist subagents, scheduled only by the `/run` main session. Persona subagents never call enterprise MCP tools directly — they escalate with `REQUEST_MAIN: <Docs|Issues|GitLab> <query>`. `mcp-docs` and `mcp-issues` are **vendor-neutral**: they use any server `/setup-workspace` classified as `Capability: docs` (a wiki, a notes app, a cloud drive, an enterprise search index) or `Capability: issues` (any issue tracker). They are optional; the default, always-available pre-plan grounding comes from the local `flow-discovery` agent (no MCP required).
-- Other integrations: [glean-cursor-workflow](docs/reference/glean-cursor-workflow.md).
+- Other integrations: [glean-cursor-workflow](beacon/adapters/cursor/docs/glean-cursor-workflow.md).
 
 ---
 
@@ -450,9 +451,9 @@ Local-only; aggregates `docs/audit.log` and optional `docs/usage-events.tsv`. No
 Every agent's canonical frontmatter is **`model: inherit`** — no hardcoded economy tier, since
 available model tiers vary per environment (home vs. work, which IDE, which plan).
 
-**Per-install override (optional, one file per adapter):** copy `agentic/models/example.yml` to
-`agentic/models/claude.yml` and/or `agentic/models/cursor.yml` (both gitignored) and list
-`<agent>: <model>` for whichever agents you want on a different tier. `scripts/setup-agentic.sh
+**Per-install override (optional, one file per adapter):** copy `beacon/models/example.yml` to
+`beacon/models/claude.yml` and/or `beacon/models/cursor.yml` (both gitignored) and list
+`<agent>: <model>` for whichever agents you want on a different tier. `beacon/scripts/setup-agentic.sh
 <claude|cursor>` rewrites that adapter's **installed** copy's `model:` line for listed agents at
 install time — the canonical source is never touched, and each adapter only ever reads its own
 file, so the same checkout can carry different overrides for Claude Code vs. Cursor (e.g. you use
@@ -461,8 +462,8 @@ after editing its file.
 
 **Cursor only, additionally:** a **dynamic** per-step override on top of that, via
 `.cursor/models.yml` (team baseline) or `.cursor/models.user.yml` (`use_manual_models: true`),
-applied at runtime by `scripts/tools/apply-models.sh` during `/run`. Neither file is tracked by
-default. See [model-catalog](docs/model-catalog.md).
+applied at runtime by `beacon/scripts/tools/apply-models.sh` during `/run`. Neither file is tracked by
+default. See [model-catalog](beacon/docs/model-catalog.md).
 
 ---
 
@@ -470,13 +471,13 @@ default. See [model-catalog](docs/model-catalog.md).
 
 | Doc | Topic |
 |---|---|
-| [cursor-agents](docs/reference/cursor-agents.md) | Agents, Task tool, nested-chain caveats |
-| [cursor-hooks](docs/reference/cursor-hooks.md) | Hook schemas |
-| [cursor-rules](docs/reference/cursor-rules.md) | Rules, AGENTS.md |
-| [cursor-skills](docs/reference/cursor-skills.md) | SKILL.md format |
-| [cursor-plugins](docs/reference/cursor-plugins.md) | Plugins |
-| [cursor-mcp](docs/reference/cursor-mcp.md) | MCP transports |
-| [nested-task-audit](docs/reference/nested-task-audit.md) | Flat-orchestration audit, per-agent remediation |
+| [cursor-agents](beacon/adapters/cursor/docs/agents.md) | Agents, Task tool, nested-chain caveats |
+| [cursor-hooks](beacon/adapters/cursor/docs/hooks.md) | Hook schemas |
+| [cursor-rules](beacon/adapters/cursor/docs/rules.md) | Rules, AGENTS.md |
+| [cursor-skills](beacon/adapters/cursor/docs/skills.md) | SKILL.md format |
+| [cursor-plugins](beacon/adapters/cursor/docs/plugins.md) | Plugins |
+| [cursor-mcp](beacon/adapters/cursor/docs/mcp.md) | MCP transports |
+| [nested-task-audit](beacon/docs/nested-task-audit.md) | Flat-orchestration audit, per-agent remediation |
 
 ---
 
@@ -493,7 +494,7 @@ default. See [model-catalog](docs/model-catalog.md).
 
 ## Extending the workspace
 
-Add agents under `agentic/agents/`, skills under `agentic/skills/`, commands under `agentic/commands/`, hooks under `agentic/hooks/` (or the per-IDE `agentic/adapters/<ide>/hooks/`) — then reinstall with `scripts/setup-agentic.sh <claude|cursor|antigravity|all>`. Project-specific skills, agents, and commands stay in the project and are not installed by that script. See [CONTRIBUTING.md](CONTRIBUTING.md) and `scripts/upgrade.sh`.
+Add agents under `beacon/agents/`, skills under `beacon/skills/`, commands under `beacon/commands/`, hooks under `beacon/hooks/` (or the per-IDE `beacon/adapters/<ide>/hooks/`) — then reinstall with `beacon/scripts/setup-agentic.sh <claude|cursor|antigravity|all>`. Project-specific skills, agents, and commands stay in the project and are not installed by that script. See [CONTRIBUTING.md](CONTRIBUTING.md) and `beacon/scripts/upgrade.sh`.
 
 ---
 
