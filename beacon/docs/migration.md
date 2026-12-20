@@ -312,3 +312,28 @@ Depois da conferência, arquive as cópias antigas dos dados e dos guias que for
 Se a transferência de dados foi interrompida, volte à prévia do passo 6. O utilitário reconhece os arquivos idênticos e mostra o que ainda falta copiar. Se o problema estiver na instalação de uma IDE, guarde a mensagem de erro, confira o caminho apontado e repita o passo 7 com a mesma versão.
 
 Se um ticket perdeu histórico ou um repositório mudou de forma inesperada, pause as gravações e guarde o estado atual separadamente. Ele pode conter trabalho posterior ao backup. Restaure a cópia do passo 1, incluindo o índice do Git e os plugins afetados. Use os registros de cada repositório para conferir a restauração antes de recuperar, com os responsáveis, as alterações feitas depois do backup.
+
+## Atualizações depois da migração manual
+
+Se você copiou a pasta `beacon/` no passo 4, é normal que o Git do projeto a mostre como uma pasta nova. O atualizador identifica a versão instalada comparando os arquivos com o histórico de `upstream`. A atualização mantém o índice do projeto intacto. Você não precisa adicionar o framework ao Git do projeto.
+
+Se o atualizador instalado ainda recusa a cópia manual, use o script de um clone atualizado do Beacon fora do workspace. Execute os comandos abaixo na raiz do workspace consumidor. O exemplo usa o clone do passo 2 e a branch de validação da migração.
+
+```bash
+bash ../beacon-atualizado/beacon/scripts/upgrade.sh --workspace "$PWD" feat/consolidacao-estrutural
+```
+
+Confira a revisão identificada e os arquivos que vão mudar. Se houver alteração local, arquivo desconhecido ou histórico insuficiente para identificar a cópia, o script interrompe a operação. Compare os caminhos indicados com o backup antes de tentar novamente. Evite copiar apenas o script novo sobre a instalação antiga, pois isso altera o conteúdo usado na comparação.
+
+Se você já copiou `upgrade.sh` e `upgrade-manual.py` sobre a instalação antiga, mantenha os arquivos no lugar e execute a prévia **pelo clone externo**. A mensagem `Verified copied updater pair` indica que o atualizador reconheceu o par de scripts e confirmou a revisão dos demais arquivos. Na aplicação, os dois scripts copiados ficam no backup e a pasta ativa recebe os arquivos da revisão publicada. Se a prévia ainda indicar divergências, não apague os arquivos apontados. Compare-os com o backup antes de continuar.
+
+Quando a prévia estiver correta, aplique e confira a atualização.
+
+```bash
+bash ../beacon-atualizado/beacon/scripts/upgrade.sh --workspace "$PWD" --apply feat/consolidacao-estrutural
+bash ../beacon-atualizado/beacon/scripts/upgrade.sh --workspace "$PWD" --check feat/consolidacao-estrutural
+```
+
+Antes de trocar a pasta, o atualizador guarda a versão anterior em `.beacon/backups/upgrade-*/beacon/`. As configurações locais de modelos acompanham a nova instalação. Se encontrar `usage-events.tsv`, `audit.log` ou `local/.model-snapshot` dentro de `beacon/`, ele os transfere para os caminhos correspondentes em `.beacon/` quando o destino está livre. Se houver versões diferentes, ele preserva a versão ativa e indica onde encontrar a outra no backup para comparação.
+
+Quando a revisão instalada já incluir o novo atualizador, você poderá voltar a usar `./beacon/scripts/upgrade.sh` diretamente, sem `--workspace`. Informe a branch em cada comando enquanto a mudança estiver em validação. Sem o nome da branch, o script consulta a `main`.

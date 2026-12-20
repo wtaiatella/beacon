@@ -18,6 +18,13 @@
 set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/roots.sh"
+UPDATER_DIR="$BEACON_ROOT/scripts"
+if [[ "${1:-}" == --workspace ]]; then
+  [[ -n "${2:-}" ]] || { echo "Expected workspace path" >&2; exit 2; }
+  ROOT="$(cd "$2" && pwd -P)"
+  BEACON_ROOT="$ROOT/beacon"
+  shift 2
+fi
 cd "$ROOT"
 
 MODE="default"
@@ -30,14 +37,14 @@ FRAMEWORK_PATHS=(beacon)
 
 usage() {
   cat <<'EOF'
-Usage: upgrade.sh [option] [branch]
+Usage: upgrade.sh [--workspace <path>] [option] [branch]
 
   Update framework source from the upstream remote, then reinstall IDE copies.
   [branch] is an upstream branch name (default: main). Use it to try a framework
   branch before it merges; run --apply without it to return to main.
   Does not merge the upstream branch and does not stash or commit the worktree.
-  Project files, including .cursor paths outside beacon/, are not touched.
-  On success, local backup/pre-upgrade-* branches are removed. A failed
+  Setup refreshes managed documents and IDE integrations. Project code stays untouched.
+  For tracked installations, local backup/pre-upgrade-* branches are removed on success. A failed
   reinstall keeps the backup created for that run.
 
   The applied version is the upstream/<branch> hash stored in
@@ -45,6 +52,9 @@ Usage: upgrade.sh [option] [branch]
   last successful --apply).
 
 Options:
+  --workspace <path>  Run this updater against a separate consumer checkout.
+                      Manual copies must match a complete upstream revision.
+                      Originals are kept in .beacon/backups/upgrade-*.
   (none)     Compare the stored hash with upstream/<branch> and list file changes
   --check    Exit 0 when the stored hash is upstream/<branch>, 1 otherwise
   --apply    Fetch, checkout framework paths when the hash differs, reinstall
@@ -92,6 +102,10 @@ require_upstream_remote() {
     echo "error: not a git repository (expected under $ROOT)" >&2
     exit 1
   fi
+  if [[ "$(git rev-parse --show-toplevel)" != "$ROOT" || -L beacon || -L .gitignore || -L "$STATE_FILE" ]]; then
+    echo "Expected a workspace Git root with ordinary framework paths." >&2
+    exit 1
+  fi
   if ! git remote get-url upstream >/dev/null 2>&1; then
     cat <<'EOF' >&2
 No 'upstream' remote found. Add the Beacon repository:
@@ -131,6 +145,10 @@ read_upgrade_state() {
   APPLIED_BRANCH=""
   [[ -f "$STATE_FILE" ]] || return 0
   APPLIED_COMMIT="$(sed -n 's/^commit=//p' "$STATE_FILE" | head -1)"
+  if [[ -n "$APPLIED_COMMIT" && ! "$APPLIED_COMMIT" =~ ^[[:xdigit:]]{40}$ ]]; then
+    echo "Invalid commit in $STATE_FILE" >&2
+    exit 1
+  fi
   APPLIED_DATE="$(sed -n 's/^date=//p' "$STATE_FILE" | head -1)"
   APPLIED_BRANCH="$(sed -n 's/^branch=//p' "$STATE_FILE" | head -1)"
   # State written before branch support always came from main.
@@ -258,47 +276,63 @@ remove_upgrade_backups() {
   done < <(git for-each-ref --format='%(refname:short)' 'refs/heads/backup/pre-upgrade-*')
 }
 
+manual_install() {
+  [[ -d beacon && -z "$(git ls-files -- beacon)" ]] || return 1
+  ! git cat-file -e HEAD:beacon 2>/dev/null
+}
+
 run_apply() {
   fetch_upstream
-  upstream_has_path beacon/scripts/roots.sh || { echo "Missing upstream Beacon tree" >&2; exit 1; }
-  ensure_state_ignored
+  local required
+  for required in roots.sh setup-agentic.sh install-documents.py; do
+    upstream_has_path "beacon/scripts/$required" || {
+      echo "Missing beacon/scripts/$required on $UPSTREAM_REF. Check the selected branch." >&2
+      exit 1
+    }
+  done
   read_upgrade_state
   local upstream_sha
   upstream_sha="$(git rev-parse "${UPSTREAM_REF}^{commit}")"
 
-  local dirty untracked
-  dirty="$(git diff --name-only -- beacon)"
-  if ! git diff --cached --quiet -- beacon && ! git diff --cached --quiet "$UPSTREAM_REF" -- beacon; then
-    echo "error: staged framework edits, leaving index intact" >&2
-    exit 1
-  fi
-  untracked="$(git ls-files --others --exclude-standard -- "${FRAMEWORK_PATHS[@]}" 2>/dev/null | grep -vx 'beacon/.upgrade-state' || true)"
-  if [[ -n "$dirty" || -n "$untracked" ]]; then
-    echo "error: framework paths have uncommitted changes. Upgrade will not overwrite them." >&2
-    echo "Commit or set them aside, then re-run. Other dirty files are ignored." >&2
-    [[ -n "$dirty" ]] && printf '%s\n' "$dirty" >&2
-    [[ -n "$untracked" ]] && printf '%s\n' "$untracked" >&2
-    exit 1
-  fi
-
-  local backup_name=""
-  if [[ "$APPLIED_COMMIT" == "$upstream_sha" ]]; then
-    echo "Applied hash already matches ${UPSTREAM_REF} (${upstream_sha})."
-    echo "Skipping checkout."
+  local backup_name="" manual=0
+  if manual_install; then
+    manual=1
+    python3 "$UPDATER_DIR/upgrade-manual.py" "$upstream_sha" "$APPLIED_COMMIT" --apply
   else
-    backup_name="backup/pre-upgrade-$(date +%Y%m%d)"
-    if git show-ref --verify --quiet "refs/heads/${backup_name}"; then
-      backup_name="backup/pre-upgrade-$(date +%Y%m%d-%H%M%S)"
+    local dirty untracked
+    dirty="$(git diff --name-only -- beacon)"
+    if ! git diff --cached --quiet -- beacon && ! git diff --cached --quiet "$UPSTREAM_REF" -- beacon; then
+      echo "error: staged framework edits, leaving index intact" >&2
+      exit 1
     fi
-    git branch "$backup_name"
-    echo "Backup branch: ${backup_name}"
-    echo "Updating framework source from ${UPSTREAM_REF} (${upstream_sha}):"
-    local p
-    for p in "${FRAMEWORK_PATHS[@]}"; do
-      echo "  - $p"
-      sync_framework_path "$p"
-    done
+    untracked="$(git ls-files --others --exclude-standard -- "${FRAMEWORK_PATHS[@]}" 2>/dev/null | grep -vx 'beacon/.upgrade-state' || true)"
+    if [[ -n "$dirty" || -n "$untracked" ]]; then
+      echo "error: framework paths have uncommitted changes. Upgrade will not overwrite them." >&2
+      echo "Commit or set them aside, then re-run. Other dirty files are ignored." >&2
+      [[ -n "$dirty" ]] && printf '%s\n' "$dirty" >&2
+      [[ -n "$untracked" ]] && printf '%s\n' "$untracked" >&2
+      exit 1
+    fi
+
+    if [[ "$APPLIED_COMMIT" == "$upstream_sha" ]]; then
+      echo "Applied hash already matches ${UPSTREAM_REF} (${upstream_sha})."
+      echo "Skipping checkout."
+    else
+      backup_name="backup/pre-upgrade-$(date +%Y%m%d)"
+      if git show-ref --verify --quiet "refs/heads/${backup_name}"; then
+        backup_name="backup/pre-upgrade-$(date +%Y%m%d-%H%M%S)"
+      fi
+      git branch "$backup_name"
+      echo "Backup branch: ${backup_name}"
+      echo "Updating framework source from ${UPSTREAM_REF} (${upstream_sha}):"
+      local p
+      for p in "${FRAMEWORK_PATHS[@]}"; do
+        echo "  - $p"
+        sync_framework_path "$p"
+      done
+    fi
   fi
+  ensure_state_ignored
 
   # Refresh only IDE copies that already exist. `setup-agentic.sh all` also
   # writes the Antigravity plugin under ~/.gemini even when that app is absent.
@@ -348,7 +382,7 @@ run_apply() {
     write_upgrade_state "$upstream_sha"
   fi
 
-  remove_upgrade_backups
+  if [[ "$manual" == 0 ]]; then remove_upgrade_backups; fi
 
   echo ""
   echo "Upgrade complete. No commit was created."
@@ -375,6 +409,16 @@ fi
 fetch_upstream
 read_upgrade_state
 upstream_sha="$(git rev-parse "${UPSTREAM_REF}^{commit}")"
+
+if manual_install; then
+  python3 "$UPDATER_DIR/upgrade-manual.py" "$upstream_sha" "$APPLIED_COMMIT"
+  echo "Applied: ${APPLIED_COMMIT:-none}"
+  echo "Upstream: $upstream_sha ($BRANCH)"
+  if [[ "$MODE" == "check" ]]; then
+    [[ "$APPLIED_COMMIT" == "$upstream_sha" ]] || exit 1
+  fi
+  exit 0
+fi
 
 if [[ "$MODE" == "check" ]]; then
   if print_version_status "$upstream_sha"; then

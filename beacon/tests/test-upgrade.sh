@@ -75,3 +75,61 @@ grep -q 'staged framework edits' "$tmp/log"
 git show :beacon/AGENTS.md | tail -1 | grep -qx user
 check_project
 echo "upgrade: ok"
+
+# The manual migration copies beacon/ without adding it to the project index.
+mkdir "$tmp/manual"
+cd "$tmp/manual"
+git init -q
+git remote add upstream "$tmp/upstream"
+git -C "$tmp/upstream" archive HEAD^ beacon | tar -xf -
+echo project > WORKSPACE.md
+git add WORKSPACE.md
+before=$(git ls-files -s)
+mkdir -p .beacon/local beacon/local beacon/models
+echo model > beacon/models/cursor.yml
+echo old > beacon/local/.model-snapshot
+echo current > .beacon/local/.model-snapshot
+echo history > beacon/usage-events.tsv
+echo legacy > beacon/audit.log
+echo current > .beacon/audit.log
+manual() { bash "$BEACON_ROOT/scripts/upgrade.sh" --workspace "$tmp/manual" "$@" main; }
+manual > "$tmp/log"
+grep -q 'Manual installation matches' "$tmp/log"
+[[ ! -d .beacon/backups && ! -f beacon/.upgrade-state ]]
+echo changed > beacon/retired
+if manual --apply > "$tmp/log" 2>&1; then exit 1; fi
+grep -q 'beacon/retired' "$tmp/log"
+grep -qx changed beacon/retired
+echo legacy > beacon/retired
+echo custom > beacon/project.txt
+if manual --apply > "$tmp/log" 2>&1; then exit 1; fi
+grep -q 'beacon/project.txt' "$tmp/log"
+mv beacon/project.txt project.txt
+cp "$BEACON_ROOT/scripts/upgrade-manual.py" beacon/scripts/
+manual > "$tmp/log"
+grep -q 'Verified copied updater pair' "$tmp/log"
+if bash beacon/scripts/upgrade.sh main > "$tmp/log" 2>&1; then exit 1; fi
+echo edit >> beacon/scripts/upgrade-manual.py
+if manual --apply > "$tmp/log" 2>&1; then exit 1; fi
+grep -q 'upgrade-manual.py' "$tmp/log"
+cp "$BEACON_ROOT/scripts/upgrade-manual.py" beacon/scripts/
+echo edit >> beacon/retired
+if manual --apply > "$tmp/log" 2>&1; then exit 1; fi
+grep -q 'beacon/retired' "$tmp/log"
+echo legacy > beacon/retired
+manual --apply > "$tmp/log"
+manual --check > "$tmp/log"
+[[ ! -e beacon/retired && "$(git ls-files -s)" == "$before" ]]
+grep -qx legacy .beacon/backups/upgrade-*/beacon/retired
+grep -qx legacy .beacon/backups/upgrade-*/beacon/audit.log
+grep -qx current .beacon/audit.log
+grep -qx current .beacon/local/.model-snapshot
+grep -qx history .beacon/usage-events.tsv
+grep -qx model beacon/models/cursor.yml
+grep -qx "commit=$sha" beacon/.upgrade-state
+bash beacon/scripts/upgrade.sh --apply main > "$tmp/log"
+echo edit >> beacon/AGENTS.md
+if manual --apply > "$tmp/log" 2>&1; then exit 1; fi
+grep -q 'beacon/AGENTS.md' "$tmp/log"
+[[ "$(git ls-files -s)" == "$before" ]]
+echo "manual upgrade: ok"
