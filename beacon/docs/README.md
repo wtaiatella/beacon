@@ -11,7 +11,7 @@ Start with [installation](setup.md) or [migration and recovery](migration.md). T
 
 ## Diagrams
 
-Maintain the current flow in Mermaid in the [workspace README](../../README.md). The [Excalidraw layout](sdd-run-pipeline-flow.md) and [Draw.io chart](run-pipeline-flowchart.drawio) are historical visual studies. Keep each original editable file for reference. Treat PNG, SVG and PDF exports as derived files and regenerate them from their source.
+Maintain the current flow in Mermaid in the Beacon repository README. The [Excalidraw layout](sdd-run-pipeline-flow.md) and [Draw.io chart](run-pipeline-flowchart.drawio) are historical visual studies. Keep each original editable file for reference. Treat PNG, SVG and PDF exports as derived files and regenerate them from their source.
 
 See the [tool inventory](tools.md) for script consumers and manual checks.
 

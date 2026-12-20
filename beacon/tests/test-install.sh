@@ -36,6 +36,9 @@ for ide in cursor claude antigravity; do
   done
   echo '{"version":1,"hooks":{"stop":[{"command":"project-hook"}]}}' > .cursor/hooks.json
   echo '{}' > .mcp.json
+  echo original > CONTRIBUTING.md
+  echo '/child/' > .gitignore
+  echo 'legacy link [run](agentic/skills/run-pipeline/SKILL.md)' > README.md
   git add WORKSPACE.md
   echo local >> WORKSPACE.md
   before=$(git ls-files -s)
@@ -47,6 +50,10 @@ for ide in cursor claude antigravity; do
   esac
   if [[ "$ide" == cursor ]]; then
     mkdir -p .cursor/agents/beacon .cursor/docs "$tmp/outside"
+    bash beacon/tests/test-layout.sh > "$tmp/layout" 2>&1
+    grep -q 'layout: ok' "$tmp/layout"
+    if bash beacon/tests/test-knowledge.sh > "$tmp/knowledge" 2>&1; then exit 1; fi
+    grep -q 'step 8' "$tmp/knowledge"
     echo custom > .cursor/agents/beacon/dev.md
     echo guide > .cursor/docs/guide.md
     echo docs/guide.md > .cursor/.agentic-managed
@@ -64,6 +71,19 @@ for ide in cursor claude antigravity; do
     cp beacon/agents/dev.md .cursor/agents/beacon/dev.md
     [[ "$(cat AGENTS.md)" == original ]]
   fi
+  if [[ "$ide" == claude ]]; then
+    for invalid in '<!-- beacon:begin -->' '<!-- beacon:end -->' '<!-- beacon:end --><!-- beacon:begin -->' '<!-- beacon:begin --><!-- beacon:begin --><!-- beacon:end -->'; do
+      echo "$invalid" > CLAUDE.md
+      if bash "$setup" "$ide" > "$tmp/log" 2>&1; then exit 1; fi
+      grep -q 'Check Beacon markers' "$tmp/log"
+      grep -qx original AGENTS.md
+      grep -qx original CONTRIBUTING.md
+    done
+    echo original > CLAUDE.md
+  fi
+  bash "$setup" "$ide" --dry-run > "$tmp/log"
+  grep -qx original AGENTS.md
+  [[ ! -e .beacon/backups ]]
   # Force interruption at runtime creation, then remove only the fixture obstacle.
   mkdir -p "$(dirname "$runtime")"
   obstacle="$runtime/hooks"
@@ -72,18 +92,40 @@ for ide in cursor claude antigravity; do
   if bash "$setup" "$ide" > "$tmp/log" 2>&1; then echo "unexpected success: $ide"; exit 1; fi
   unlink "$obstacle"
   bash "$setup" "$ide" > "$tmp/log"
+  cmp beacon/CONTRIBUTING.md CONTRIBUTING.md
+  grep -qx original .beacon/backups/*/CONTRIBUTING.md
+  grep -qx original .beacon/backups/*/AGENTS.md
+  if grep -qx original AGENTS.md; then exit 1; fi
+  grep -qx '/child/' .gitignore
+  grep -qx '/.beacon/' .gitignore
+  grep -q 'legacy link' README.md
+  if [[ "$ide" == claude ]]; then
+    grep -qx original .beacon/backups/*/CLAUDE.md
+    if grep -qx original CLAUDE.md; then exit 1; fi
+    echo team >> CLAUDE.md
+  else
+    grep -qx original CLAUDE.md
+  fi
+  # A previous installation may have left real project notes before the block.
+  { echo intro; cat AGENTS.md; } > saved
+  mv saved AGENTS.md
+  echo team >> AGENTS.md
+  cp .gitignore "$tmp/ignore"
   cp "$runtime/.agentic-managed" "$tmp/manifest"
   cp AGENTS.md "$tmp/agents"
   cp CLAUDE.md "$tmp/claude"
   echo extension > "$runtime/skills/custom.md"
   bash "$setup" "$ide" > "$tmp/log"
   cmp "$runtime/.agentic-managed" "$tmp/manifest"
+  cmp .gitignore "$tmp/ignore"
   cmp AGENTS.md "$tmp/agents"
+  [[ $(grep -c '<!-- beacon:begin -->' AGENTS.md) == 1 ]]
+  [[ $(find .beacon/backups -mindepth 1 -maxdepth 1 -type d | wc -l) -eq 1 ]]
   cmp CLAUDE.md "$tmp/claude"
   grep -qx extension "$runtime/skills/custom.md"
   [[ "$(git ls-files -s)" == "$before" && ! -e docs/adapters ]]
   grep -qx local WORKSPACE.md
-  for file in AGENTS.md CLAUDE.md WORKSPACE.md docs/specs/local/_state.json docs/knowledge/app/_index.md child/file .cursor/skills/project/SKILL.md; do
+  for file in WORKSPACE.md docs/specs/local/_state.json docs/knowledge/app/_index.md child/file .cursor/skills/project/SKILL.md; do
     grep -qx original "$file"
   done
   grep -q project-hook .cursor/hooks.json

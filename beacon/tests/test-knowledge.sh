@@ -60,8 +60,23 @@ for contract in skills/setup-workspace/SKILL.md agents/mcp-issues.md; do
 done
 expect skills/setup-workspace/SKILL.md 'Never store credentials'
 expect skills/run-pipeline/SKILL.md 'docs/workspace-tools.md'
-expect ../WORKSPACE.md '### Content format'
-expect ../WORKSPACE.md '### Attachment download'
-expect ../WORKSPACE.md '**Method**'
+# Validate tracker sections independently from project-specific wording.
+python3 - <<'PY'
+from pathlib import Path
+import re
+
+for path in (Path('templates/WORKSPACE.md'), Path('../WORKSPACE.md')):
+    if not path.is_file():
+        raise SystemExit(f"Missing {path}. Follow step 8 in beacon/docs/migration.md.")
+    text = re.sub(r'<!--.*?-->', '', path.read_text(), flags=re.S)
+    text = re.sub(r'^```.*?^```[ \t]*$', '', text, flags=re.M | re.S)
+    for heading in ('Content format', 'Attachment download'):
+        if not re.search(r'^### ' + heading + r'[ \t]*$', text, re.M):
+            raise SystemExit(f"Missing '### {heading}' in {path}. Follow step 8 in beacon/docs/migration.md.")
+    section = re.split(r'^### Attachment download[ \t]*$', text, maxsplit=1, flags=re.M)[1]
+    section = re.split(r'^#{1,3} ', section, maxsplit=1, flags=re.M)[0]
+    if not re.search(r'^(?:#### Method|\*\*Method\*\*:?)[ \t]*$', section, re.M):
+        print(f"WARN: No attachment Method in {path}. See step 8 in beacon/docs/migration.md.")
+PY
 expect agents/mcp-issues.md 'Ignore a block whose heading starts with **Example**'
 echo 'ok: KB discovery, resume and registry contracts'

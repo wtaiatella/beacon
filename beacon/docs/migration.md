@@ -39,7 +39,7 @@ git ls-files -s
 git remote -v
 ```
 
-Salve os resultados em arquivos separados por repositório, em um local protegido fora do workspace. Eles serão a referência para as verificações do passo 8.
+Salve os resultados em arquivos separados por repositório, em um local protegido fora do workspace. Eles serão a referência para as verificações do passo 9.
 
 - A revisão e a branch identificam o ponto em que cada projeto estava.
 - O status mostra as alterações locais e os arquivos ignorados.
@@ -61,26 +61,27 @@ O segundo comando deve exibir a tag escolhida. Confira também se o clone conté
 
 A diferença entre as duas pastas será importante no passo 4. **`beacon-atualizado/` é o repositório inteiro. A pasta que será copiada é `beacon-atualizado/beacon/`.** Assim, o histórico Git do clone fica separado do histórico do workspace.
 
-## Passo 3. Revise as instruções do Beacon e da equipe
+## Passo 3. Proteja as instruções da equipe antes de reinstalar
 
-Com o clone disponível, compare os arquivos que estão na raiz do workspace com as fontes correspondentes da nova versão. Os arquivos da direita são os que o instalador usará no passo 7.
+> [!WARNING]
+> **Confirme o backup de `AGENTS.md`, `CLAUDE.md` e `CONTRIBUTING.md` antes de continuar.**
+> O instalador substitui integralmente os arquivos de instruções antigos sem marcadores e restaura a versão oficial de `CONTRIBUTING.md`. Se você personalizou esses arquivos, transfira as orientações da equipe para `WORKSPACE.md` antes do passo 7.
 
-| Arquivo atual, se existir | Fonte no clone atualizado |
-|---|---|
-| `workspace/AGENTS.md` | `beacon-atualizado/beacon/AGENTS.md` |
-| `workspace/CLAUDE.md` | `beacon-atualizado/beacon/adapters/claude/CLAUDE.md` |
+Compare os arquivos da raiz com as fontes do clone atualizado. A tabela mostra o que acontecerá durante a reinstalação.
 
-O recomendado é manter `AGENTS.md` e `CLAUDE.md` conforme distribuídos pelo Beacon e concentrar as orientações da equipe em **`workspace/WORKSPACE.md`**. Por exemplo, se alguém acrescentou ao `AGENTS.md` o comando para rodar os testes da API ou uma convenção de branches, transfira essas instruções para a seção correspondente de `WORKSPACE.md`.
+| Arquivo no workspace | Fonte em `beacon-atualizado/` | Como será atualizado |
+|---|---|---|
+| `AGENTS.md` | `beacon/AGENTS.md` | Todas as IDEs recebem as instruções do Beacon. |
+| `CLAUDE.md` | `beacon/adapters/claude/CLAUDE.md` | A instalação de `claude` ou `all` atualiza este arquivo. O upgrade também atualiza um arquivo existente. |
+| `CONTRIBUTING.md` | `beacon/CONTRIBUTING.md` | A instalação e o upgrade substituem o documento inteiro pela versão oficial. |
 
-Preserve o conteúdo que já existe em `WORKSPACE.md`, especialmente a descrição do formato dos tickets e o método de download de anexos. Mantenha também o registro de integrações em `docs/workspace-tools.md`, se houver. Nos exemplos de configuração, use referências a variáveis de ambiente para evitar registrar credenciais.
+Se você encontrar um comando próprio para executar os testes da API, por exemplo, copie essa orientação para o `WORKSPACE.md` do projeto. Para distinguir alterações da equipe de instruções antigas do Beacon, consulte no backup `agentic/AGENTS.md` e `agentic/adapters/claude/CLAUDE.md`. Preserve as convenções do projeto e as informações sobre o rastreador e os anexos. O passo 8 ajudará a organizá-las.
 
-### Como evitar instruções duplicadas
+### Como os marcadores funcionam
 
-Na versão anterior, o texto gerado pelo Beacon pode estar misturado às personalizações da equipe. Se tiver dúvida sobre a origem de um trecho, consulte as fontes da versão 26.12.2 no backup, em `agentic/AGENTS.md` e `agentic/adapters/claude/CLAUDE.md`.
+Quando não encontra nenhum marcador em `AGENTS.md` ou `CLAUDE.md`, o instalador grava o documento oficial inteiro. Você pode deixar o arquivo antigo na raiz depois de conferir o backup. Se preferir retirá-lo, o instalador criará o arquivo correspondente à IDE escolhida.
 
-Depois de separar as personalizações e confirmar que os originais estão no backup, retire da raiz do workspace os arquivos antigos que serão recriados pelo instalador. O passo 7 gera `AGENTS.md` para todas as IDEs e `CLAUDE.md` quando a instalação inclui o Claude Code. Se você não vai reinstalar o Claude Code, preserve o `CLAUDE.md` existente até decidir como tratá-lo.
-
-Se a equipe preferir manter alguma orientação diretamente nesses arquivos, guarde o trecho separado e copie-o para o arquivo novo **depois da reinstalação**, fora dos marcadores. O exemplo mostra onde colocar a orientação.
+Quando encontra um par válido, o instalador atualiza apenas o conteúdo entre os comentários abaixo. Caso precise manter alguma orientação diretamente no arquivo, recupere-a do backup depois da instalação e coloque-a fora do bloco.
 
 ```html
 <!-- beacon:begin -->
@@ -90,7 +91,13 @@ Conteúdo gerado pelo instalador do Beacon.
 Orientação adicional da equipe que deve permanecer nas próximas atualizações.
 ```
 
-O instalador substitui o texto entre os marcadores a cada atualização. Tudo o que a equipe colocar dentro desse bloco poderá ser perdido na próxima instalação.
+Se faltar um dos marcadores, se aparecerem em ordem inversa ou se houver mais de um par, a atualização dos documentos será interrompida. Compare o arquivo com o backup e deixe apenas um par válido.
+
+### Se uma instalação anterior já duplicou o texto
+
+Abra o arquivo e procure o primeiro marcador de início. Se houver um manual antigo inteiro acima dele, uma nova instalação preservará esse texto porque ele está fora do bloco gerenciado. Depois de guardar uma cópia, transfira as personalizações para `WORKSPACE.md` e retire apenas a cópia antiga do manual. Mantenha o bloco delimitado e as orientações próprias que ainda deseja conservar. Repita o passo 7 e confira o resultado.
+
+O instalador também guarda os arquivos que vai modificar em uma pasta exclusiva dentro de `.beacon/backups/`. O terminal informa o caminho da cópia. Esse backup adicional cobre os documentos alterados, enquanto o backup do passo 1 permite recuperar o workspace completo.
 
 ## Passo 4. Copie o framework, revise os modelos e remova as pastas antigas
 
@@ -116,9 +123,11 @@ Confira também se alguém acrescentou agentes, comandos ou scripts próprios à
 
 O novo `.gitignore` do Beacon contém regras para os caminhos que acabaram de mudar. O arquivo antigo do workspace pode conter regras que só fazem sentido para a sua equipe, como os nomes dos repositórios filhos e diretórios de ferramentas locais.
 
-Use `beacon-atualizado/.gitignore` como base para o novo `workspace/.gitignore`. Compare-o com `workspace-backup/.gitignore` e acrescente ao novo arquivo as entradas específicas do workspace. No exemplo deste guia, é importante preservar as regras `/api/` e `/frontend/` para que a raiz não passe a incluir os repositórios filhos no próprio histórico.
+Compare `workspace/.gitignore` com `beacon-atualizado/.gitignore`. Mantenha o arquivo do projeto e confira as entradas específicas da equipe. No exemplo deste guia, as regras `/api/` e `/frontend/` evitam que a raiz inclua os repositórios filhos no próprio histórico.
 
-Confira se as regras para `/docs/specs/`, `/.beacon/`, configurações de modelos e arquivos gerados pelas IDEs continuam presentes.
+No passo 7, o instalador acrescentará as regras ausentes de `beacon/templates/gitignore`, incluindo `/docs/specs/` e `/.beacon/`. Revise também as exceções locais, especialmente as linhas iniciadas por `!`, pois elas podem mudar o resultado das regras. A conferência do passo 9 mostra como testar os caminhos.
+
+Revise os links do `README.md` da equipe que apontavam para `agentic/` ou `scripts/`. Por exemplo, o fluxo de execução agora fica em `beacon/skills/run-pipeline/SKILL.md`. O instalador deixa o README do projeto intacto.
 
 **Daqui em diante, execute os comandos na raiz do workspace de trabalho.** Se o terminal ainda estiver em `projetos/`, entre na pasta com `cd workspace`.
 
@@ -191,7 +200,58 @@ Confira os arquivos gerados na raiz. Se no passo 3 você separou algum trecho pa
 
 O [guia de instalação](setup.md) descreve os componentes de cada IDE. Os guias específicos ficam em `beacon/adapters/<ide>/docs/`, e os guias compartilhados ficam em `beacon/docs/`.
 
-## Passo 8. Verifique a atualização e teste a retomada do trabalho
+## Passo 8. Atualize o WORKSPACE.md com a ajuda da IA
+
+O instalador preserva o `WORKSPACE.md` porque é nele que a equipe descreve como o projeto funciona. A nova versão distribui uma referência em `beacon/templates/WORKSPACE.md`. Use essa referência para identificar o que falta no documento atual sem perder informações próprias do projeto.
+
+Abra o workspace de trabalho na IDE e inicie uma conversa com a IA na raiz que contém `WORKSPACE.md` e a pasta `beacon/`. Copie e cole o pedido abaixo. Se a equipe usa uma integração específica, tenha à mão a documentação que explica como ela retorna os tickets e seus anexos.
+
+```text
+Atualizei o Beacon e preciso adaptar o WORKSPACE.md deste workspace.
+Leia o arquivo atual e compare-o com beacon/templates/WORKSPACE.md,
+beacon/AGENTS.md, beacon/agents/mcp-issues.md e, se existir,
+docs/workspace-tools.md. Confira os caminhos na árvore do projeto.
+
+Altere exclusivamente o WORKSPACE.md da raiz. Preserve o idioma,
+a arquitetura, as regras de negócio, os ambientes, as convenções e
+as orientações da equipe. Atualize caminhos e links antigos do Beacon
+conforme os destinos que você conseguir verificar.
+
+Aproveite a seção existente sobre o rastreador, se houver. Evite
+duplicar conteúdo e mantenha estes títulos exatamente como escritos:
+
+### Content format
+Descreva como o rastreador fornece o conteúdo dos tickets e comentários.
+Inclua o parâmetro de formato somente se estiver documentado.
+
+### Attachment download
+Explique como a equipe obtém os anexos.
+
+#### Method
+Registre o comando aprovado em um bloco de código apenas se conseguir
+confirmá-lo. Mencione somente os nomes das variáveis de ambiente.
+Nunca copie valores de credenciais nem execute comandos de download.
+
+Se a equipe não usa uma integração, mantenha os títulos e registre
+que ela não está configurada. Se faltarem informações ou houver
+instruções contraditórias, pergunte antes de preencher esses pontos.
+Não transforme comandos de exemplo em configurações ativas.
+
+Ao terminar, resuma as mudanças, os links corrigidos e as pendências.
+```
+
+Leia as alterações antes de aceitá-las. Confira principalmente se as regras de negócio continuam completas e se o método de download corresponde ao que a equipe usa. Um exemplo de configuração pode servir de referência, mas o agente de tickets pode executar um comando colocado sob `Method`.
+
+## Passo 9. Verifique a atualização e teste a retomada do trabalho
+
+Execute as duas verificações abaixo a partir da raiz do workspace.
+
+```bash
+bash beacon/tests/test-layout.sh
+bash beacon/tests/test-knowledge.sh
+```
+
+O primeiro teste verifica os arquivos distribuídos pelo Beacon e a seleção dos repositórios filhos. O segundo verifica a descoberta do conhecimento e a estrutura do contrato do projeto. Se faltar uma seção obrigatória, volte ao passo 8. Um aviso sobre `Method` indica que o teste não encontrou um método de download declarado. O teste não acessa o rastreador nem confirma que as credenciais funcionam.
 
 Antes de liberar o workspace para a equipe, escolha um ticket que você conhece e confira se consegue voltar ao ponto em que parou. As verificações abaixo ajudam a identificar o que mudou durante a atualização.
 
@@ -227,13 +287,7 @@ O seletor procura repositórios Git diretamente abaixo da raiz. A opção `--no-
 
 Abra o arquivo `docs/knowledge/api/_index.md` do projeto de exemplo ou o equivalente da sua equipe. Siga uma referência até o documento correspondente e, se a equipe usa a base global, confira uma dependência em `docs/knowledge/global-kb/`.
 
-Para verificar também como o Beacon encontra os índices, execute o teste abaixo. Ele usa dados temporários, simula uma atualização incremental e cobre o caso em que a equipe ainda não criou uma base de conhecimento.
-
-```bash
-bash beacon/tests/test-knowledge.sh
-```
-
-Se havia um histórico de consumo, compare o arquivo antigo com a cópia antes de iniciar novas sessões.
+Se havia um histórico de consumo, compare o arquivo antigo com a cópia antes de iniciar novas execuções que registrem consumo.
 
 ```bash
 cmp docs/usage-events.tsv .beacon/usage-events.tsv

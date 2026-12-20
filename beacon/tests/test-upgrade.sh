@@ -25,6 +25,10 @@ git add beacon
 sha=$(git commit-tree -m update -p HEAD "$(git write-tree)")
 git update-ref HEAD "$sha"
 cd "$tmp/consumer"
+echo legacy > AGENTS.md
+echo legacy > CLAUDE.md
+echo legacy > CONTRIBUTING.md
+echo '/local-app/' >> .gitignore
 echo project > WORKSPACE.md
 git add WORKSPACE.md
 echo local >> WORKSPACE.md
@@ -50,6 +54,20 @@ bash "$upgrade" --check > "$tmp/log"
 grep -qx "commit=$sha" beacon/.upgrade-state
 [[ -f .cursor/hooks/beacon/session-init.sh ]]
 check_project
+cmp CONTRIBUTING.md beacon/CONTRIBUTING.md
+grep -qx '/local-app/' .gitignore
+for file in AGENTS.md CLAUDE.md CONTRIBUTING.md; do
+  grep -qx legacy .beacon/backups/*/"$file"
+  if grep -qx legacy "$file"; then exit 1; fi
+done
+echo team >> AGENTS.md
+echo team >> CLAUDE.md
+echo custom > CONTRIBUTING.md
+bash "$upgrade" --apply > "$tmp/log"
+grep -qx team AGENTS.md
+grep -qx team CLAUDE.md
+cmp CONTRIBUTING.md beacon/CONTRIBUTING.md
+grep -qx custom .beacon/backups/*/CONTRIBUTING.md
 echo user >> beacon/AGENTS.md
 git add beacon/AGENTS.md
 if bash "$upgrade" --apply > "$tmp/log" 2>&1; then exit 1; fi

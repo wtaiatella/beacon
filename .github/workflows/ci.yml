@@ -269,6 +269,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify installation, migration, root boundaries and local data
         run: |
-          for test in beacon/tests/test-{install,upgrade,migration,knowledge,pre-plan-repo,local-data,layout,session-handoff}.sh; do
+          bash beacon/tests/test-layout.sh --source
+          for test in beacon/tests/test-{install,upgrade,migration,knowledge,pre-plan-repo,local-data,session-handoff}.sh; do
             (cd "$RUNNER_TEMP" && bash "$GITHUB_WORKSPACE/$test")
           done

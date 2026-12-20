@@ -8,10 +8,19 @@ const root = process.cwd();
 if (proto.workspaceRootOf({cwd: root + '/beacon/scripts/tools'}) !== root)
   throw Error('wrong root for nested directory');
 JS
-python3 - <<'PY'
+python3 - "$@" <<'PY'
+import argparse
+parser = argparse.ArgumentParser()
+parser.add_argument("--source", action="store_true", help="Check the Beacon repository's root documents")
+args = parser.parse_args()
 from pathlib import Path
 import re
-for doc in [Path('README.md'), Path('CONTRIBUTING.md'), *Path('beacon').rglob('*.md')]:
+docs = list(Path('beacon').rglob('*.md'))
+if args.source:
+    docs.extend([Path('README.md'), Path('CONTRIBUTING.md')])
+    if Path('CONTRIBUTING.md').read_bytes() != Path('beacon/CONTRIBUTING.md').read_bytes():
+        raise SystemExit('Refresh CONTRIBUTING.md from beacon/CONTRIBUTING.md')
+for doc in docs:
     for link in re.findall(r'\]\(([^)#\s]+)', doc.read_text()):
         if ':' not in link and not (doc.parent / link).exists():
             raise SystemExit(f'{doc}: missing {link}')

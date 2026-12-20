@@ -22,7 +22,11 @@ beacon/scripts/setup-agentic.sh cursor --dry-run
 beacon/scripts/setup-agentic.sh cursor --keep-claude   # dual-IDE: keep Claude framework mirror
 ```
 
-### What gets generated (gitignored)
+### Workspace files managed by setup and upgrade
+
+Back up the workspace before migrating. Setup replaces unmarked AGENTS.md and, for Claude, CLAUDE.md. With one valid marker pair, it updates only the managed block. Incomplete or duplicate markers stop the update. CONTRIBUTING.md always comes from beacon/CONTRIBUTING.md. Keep team guidance in WORKSPACE.md. Setup preserves README.md and WORKSPACE.md and appends missing rules from beacon/templates/gitignore. Previous versions of changed files are saved under .beacon/backups/.
+
+### Generated IDE files
 
 | Runtime | Outputs |
 |---------|---------|

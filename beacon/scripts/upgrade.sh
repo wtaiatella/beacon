@@ -315,6 +315,16 @@ run_apply() {
     targets+=(antigravity)
   fi
 
+  # Validate both contracts together before the first adapter writes anything.
+  local -a doc_args=()
+  if [[ -f "$ROOT/CLAUDE.md" || " ${targets[*]:-} " == *" claude "* ]]; then
+    doc_args+=(--claude)
+  fi
+  python3 "$BEACON_ROOT/scripts/install-documents.py" ${doc_args[@]+"${doc_args[@]}"} || {
+    echo "Document update failed. Applied hash was not updated." >&2
+    exit 1
+  }
+
   echo ""
   if [[ ${#targets[@]} -eq 0 ]]; then
     echo "No IDE install found. Framework source is updated."

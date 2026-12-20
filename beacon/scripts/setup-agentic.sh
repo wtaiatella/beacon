@@ -48,6 +48,10 @@ Usage: beacon/scripts/setup-agentic.sh <claude|cursor|antigravity|all> [--dry-ru
   all          Run claude + cursor + antigravity (no Claude deactivation)
 
   --dry-run      Print actions only
+
+Setup replaces unmarked AGENTS.md and Claude's CLAUDE.md, refreshes
+CONTRIBUTING.md, and appends missing .gitignore rules. Backups of changed
+files are kept under .beacon/backups/. Keep project guidance in WORKSPACE.md.
   --keep-claude  With `cursor`: leave .claude/ managed framework files in place
                  (dual-IDE; expect duplicate / unless you block third-party discovery)
 
@@ -467,63 +471,8 @@ apply_model_overrides() {
   done < "$overrides"
 }
 
-# Replace only a delimited block. Unmarked consumer text stays byte-for-byte.
-install_contract() {
-  python3 - "$1" "$2" <<'PYTHON'
-import os, pathlib, sys, tempfile
-src, dest = map(pathlib.Path, sys.argv[1:])
-start, end = b"<!-- beacon:begin -->", b"<!-- beacon:end -->"
-if dest.is_symlink():
-    sys.exit(f"Refusing symlink: {dest}")
-old = dest.read_bytes() if dest.exists() else b""
-body = src.read_bytes()
-if dest.name == "AGENTS.md":
-    body = body.replace(b"](../WORKSPACE.md)", b"](WORKSPACE.md)")
-block = start + b"\n" + body.rstrip(b"\n") + b"\n" + end
-if start in old or end in old:
-    if old.count(start) != 1 or old.count(end) != 1 or old.index(end) < old.index(start):
-        sys.exit(f"Check Beacon markers before installing: {dest}")
-    new = old.split(start)[0] + block + old.split(end)[1]
-else:
-    if old == body:
-        old = b""
-    new = old + (b"\n\n" if old else b"") + block + b"\n"
-if old != new:
-    with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as tmp:
-        tmp.write(new)
-    if dest.exists():
-        os.chmod(tmp.name, dest.stat().st_mode & 0o777)
-    os.replace(tmp.name, dest)
-PYTHON
-}
-
-# Shared, IDE-agnostic SDD contract. Cursor reads it natively; Claude Code's
-# CLAUDE.md imports it via `@AGENTS.md`. Installed regardless of which
-# adapter target is chosen.
-install_agents_md() {
-  local agents_md_src="$SRC/AGENTS.md"
-  if [[ ! -f "$agents_md_src" ]]; then
-    echo "error: missing $agents_md_src" >&2
-    exit 1
-  fi
-  if [[ "$DRY_RUN" -eq 1 ]]; then
-    echo "DRY: cp $agents_md_src → $ROOT/AGENTS.md"
-  else
-    install_contract "$agents_md_src" "$ROOT/AGENTS.md"
-    echo "    wrote AGENTS.md (from beacon/AGENTS.md)"
-  fi
-}
-
 install_claude() {
   echo "==> Installing Claude adapter → user plugin + workspace control files"
-
-  install_agents_md
-
-  local claude_md_src="$SRC/adapters/claude/CLAUDE.md"
-  if [[ ! -f "$claude_md_src" ]]; then
-    echo "error: missing $claude_md_src" >&2
-    exit 1
-  fi
 
   install_claude_plugin
 
@@ -533,20 +482,11 @@ install_claude() {
   managed_begin "$ROOT/.claude"
   managed_finish
 
-  if [[ "$DRY_RUN" -eq 1 ]]; then
-    echo "DRY: cp $claude_md_src → $ROOT/CLAUDE.md"
-  else
-    install_contract "$claude_md_src" "$ROOT/CLAUDE.md"
-    echo "    wrote CLAUDE.md (from beacon/adapters/claude/CLAUDE.md)"
-  fi
-
   echo "    done (plugin is user-level)"
 }
 
 install_cursor() {
   echo "==> Installing Cursor adapter → .cursor/ (agents, hooks, rules, skills)"
-
-  install_agents_md
 
   local rules_src="$SRC/adapters/cursor/rules"
   if [[ ! -d "$rules_src" ]]; then
@@ -708,8 +648,6 @@ install_antigravity_plugin() {
 install_antigravity() {
   echo "==> Installing Antigravity adapter → global user plugin + workspace control files"
 
-  install_agents_md
-
   # If legacy .agent stub was previously managed, prune it
   if [[ -f "$ROOT/.agent/.agentic-managed" ]]; then
     deactivate_managed_runtime "$ROOT/.agent" "legacy .agent stub"
@@ -813,6 +751,12 @@ PYTHON
 }
 
 preflight_install
+install_workspace_documents() {
+  if [[ "$TARGET" == claude || "$TARGET" == all ]]; then set -- --claude; fi
+  if [[ "$DRY_RUN" == 1 ]]; then set -- "$@" --dry-run; fi
+  python3 "$SRC/scripts/install-documents.py" "$@"
+}
+install_workspace_documents
 case "$TARGET" in
   claude) install_claude ;;
   cursor) install_cursor ;;

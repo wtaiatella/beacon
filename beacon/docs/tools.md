@@ -5,6 +5,7 @@ Paths are relative to beacon/. Scripts use scripts/roots.sh for the physical wor
 | Directory | Files | Purpose and verification |
 |---|---|---|
 | scripts/ | setup-agentic.sh, setup-claude.sh, upgrade.sh | Install, check Claude and update consumers. See test-install.sh and test-upgrade.sh. |
+| scripts/ | install-documents.py | Validate and back up workspace documents before setup or upgrade. See test-install.sh and test-upgrade.sh. |
 | scripts/ | migrate-data.py | Manual preview and copy. See test-migration.sh. |
 | scripts/pipeline/ | pipeline-init.sh, pre-plan-repo.sh | Initialize tickets and inspect selected children. See test-knowledge.sh and test-pre-plan-repo.sh. |
 | scripts/pipeline/ | pipeline-commit.sh, pipeline-finish.sh | Authorized Git actions. Product writes require a child. Explicit --framework-home is reserved for maintenance on a feature branch of the Beacon origin without upstream. See test-layout.sh and test-pipeline-finish.sh. |
